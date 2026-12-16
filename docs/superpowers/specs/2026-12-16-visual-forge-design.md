@@ -1,0 +1,428 @@
+# Power BI Visual Forge: design spec
+
+- **Date:** 2026-12-16
+- **Status:** Draft for Tommy's review. No code exists yet.
+- **Owner:** Tommy Puglia (Puglia BI Consulting)
+- **Deadline:** First working version by Monday 2026-12-21 (Explicit Measures Secret Santa episode). The recipient is Mike Carlo. Keep the repo private until then.
+
+## 1. What this is
+
+Power BI Visual Forge is a local studio that turns a sketch, a description or an uploaded picture into a packaged Power BI custom visual (`.pbiviz`).
+
+You start it with one command. In the browser you sketch boxes and lines, type what you want, or upload an image. The studio answers "did you mean this?" with two or three live candidates on dummy data. You drag, resize and revise until it is right, test it inside a pretend report where clicks filter other charts, then press Build. The studio packages the visual and loads it into a real Power BI report on dummy data so you can test it for real.
+
+It ships with a command line and a skill file, so a coding agent can do every step without the UI.
+
+### Why it exists
+
+On the Explicit Measures Podcast Mike asked for exactly this more than once:
+
+- Episode 555: "I would love to see someone building a custom visual coder skill."
+- Episode 557: there is no good custom visual harness yet.
+- Episode 574: Microsoft's skill only reuses existing custom visuals. "Until I can say, hey agent, now go build me a custom visual... now we're talking."
+- Episode 583: Microsoft should integrate the custom visual build into the report experience. He has not built a custom visual himself.
+- Episode 585: he avoids sending screenshots to agents and prefers tools where shapes are stored as code that both he and the agent can read.
+- Episode 579: R and Python visuals are being retired in May 2027; agent-built custom visuals are the replacement.
+
+Three of his stated preferences shape the design:
+
+1. **CLI first, then API, then UI** (episodes 571, 572, 575).
+2. **Bring your own agent.** The studio holds no AI key. It hands work to the coding agent the user already pays for.
+3. **Shapes as code, not screenshots.** The sketch is saved as structured data.
+
+## 2. The flow
+
+Four screens.
+
+1. **Start.** Three ways in: sketch on a blank canvas, describe in words, or upload an image. A field list is declared here (for example Date, Value, Series).
+2. **Did you mean this?** Two or three candidate layouts rendered live on dummy data, each with a one-line reason. Pick one. (The sketch path skips this screen, because the sketch already is the layout.)
+3. **Refine.** An editable canvas beside a properties panel. Drag and resize regions, change a chart type, rebind fields, toggle interactions. A text box asks the agent for changes in words. A Design/Test switch turns the canvas into the pretend report (section 7). Every accepted change is a saved version with undo.
+4. **Build and test.** Validate, package, and open the real test report (section 9). Download the `.pbiviz`.
+
+The sketch path works with no AI at all. Describe, upload and "ask for a change" need an agent (section 8).
+
+## 3. Architecture
+
+```
+                  +------------------- studio (browser) -------------------+
+                  |  Start | Candidates | Refine canvas | Test | Build     |
+                  +---------------------------+----------------------------+
+                                              | HTTP + WebSocket
+                  +---------------------------v----------------------------+
+                  |               local server (Node)                      |
+                  |  ProjectStore   AgentBridge   Builder   TestPublisher  |
+                  +------+--------------+------------+-------------+-------+
+                         |              |            |             |
+                  project folder   your agent   pbiviz tools   Power BI Desktop
+                                    (CLI)                      and Fabric REST
+```
+
+One idea holds it together: **the kernel**. The kernel is the code that draws a layout spec. The exact same kernel runs in the studio preview and inside the packaged visual. Two thin adapters feed it:
+
+- `PreviewAdapter` builds its inputs from dummy data and a fake Power BI host.
+- `PowerBIAdapter` builds the same inputs from the real Power BI visual API.
+
+So what you approve in the studio is what ships.
+
+### Packages (TypeScript monorepo, npm workspaces)
+
+| Package | Responsibility | May depend on |
+|---|---|---|
+| `packages/spec` | Layout spec types, JSON Schema, validation | nothing |
+| `packages/kernel` | Draws a spec into a DOM element given a context (section 6) | `spec`, Vega, Vega-Lite, D3 |
+| `packages/dummy-data` | Seeded sample data from a field list | `spec` |
+| `packages/fake-host` | Pretend Power BI host and the pretend report | `kernel`, `dummy-data` |
+| `packages/visual-template` | The pbiviz project template with `PowerBIAdapter` | `kernel` |
+| `packages/builder` | Spec to project to `.pbiviz`; validation gates | `spec`, `visual-template` |
+| `packages/agent-bridge` | Task folders, running the agent command, validating results | `spec` |
+| `packages/test-publisher` | Generates the test project; Desktop and Fabric paths | `spec`, `dummy-data` |
+| `packages/store` | `ProjectStore` interface and `LocalFolderStore` | `spec` |
+| `apps/server` | Local Node server wiring the above | all packages |
+| `apps/studio` | React + Vite + Fluent UI v9 front end | `spec`, `kernel`, `fake-host` |
+| `apps/cli` | The `visual-forge` command | `apps/server` internals |
+
+## 4. The project folder
+
+One visual is one self-contained folder. This is deliberate: it maps one-to-one onto a Fabric item later (section 12).
+
+```
+my-visual/
+  forge.json              # name, GUID, version, author
+  spec.json               # the current layout spec
+  history/0001.spec.json  # every accepted version
+  candidates/             # the latest proposals from the agent
+  inputs/                 # description.txt, upload.png, sketch.json
+  regions/                # optional hand- or agent-written region modules
+  data/sample.csv         # optional user-supplied sample data
+  dist/my-visual.pbiviz   # build output
+  test/                   # generated test project (section 9)
+  .forge/                 # task folders and caches; git-ignored
+```
+
+All reads and writes go through `ProjectStore`. Nothing else touches disk. `LocalFolderStore` is the only implementation in version 1.
+
+## 5. The layout spec
+
+The layout spec is the contract between the person, the agent, the preview and the build. It is JSON, validated by a published JSON Schema (`packages/spec/layout-spec.v1.schema.json`).
+
+### Shape
+
+```json
+{
+  "specVersion": 1,
+  "name": "Range slicer line",
+  "description": "A line chart whose brush filters the rest of the report.",
+  "canvas": { "width": 640, "height": 360 },
+  "fields": [
+    { "id": "date",   "displayName": "Date",   "kind": "category", "type": "date" },
+    { "id": "value",  "displayName": "Value",  "kind": "measure",  "type": "number" },
+    { "id": "series", "displayName": "Series", "kind": "category", "type": "text", "optional": true }
+  ],
+  "regions": [
+    {
+      "id": "title", "type": "text",
+      "box": { "x": 0, "y": 0, "w": 0.7, "h": 0.14 },
+      "text": "{{field:value}} over time",
+      "style": { "role": "title" }
+    },
+    {
+      "id": "total", "type": "kpi",
+      "box": { "x": 0.7, "y": 0, "w": 0.3, "h": 0.14 },
+      "value": { "field": "value", "aggregate": "sum" },
+      "label": "Total"
+    },
+    {
+      "id": "main", "type": "chart",
+      "box": { "x": 0, "y": 0.14, "w": 1, "h": 0.86 },
+      "chart": {
+        "mark": "line",
+        "encoding": {
+          "x": { "field": "date" },
+          "y": { "field": "value" },
+          "color": { "field": "series" }
+        },
+        "interactions": {
+          "select": "point",
+          "brush": { "axis": "x", "asFilter": true }
+        }
+      }
+    }
+  ],
+  "settings": [
+    { "id": "showTitle", "type": "toggle",   "label": "Title",      "default": true, "appliesTo": "title" },
+    { "id": "accent",    "type": "color",    "label": "Accent",     "default": { "theme": "accent1" } },
+    { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
+  ]
+}
+```
+
+### Rules
+
+- **Boxes are relative.** `x`, `y`, `w`, `h` are fractions of the canvas from 0 to 1, so the visual scales to any viewport. `canvas` is only the design size.
+- **Region types:** `chart`, `text`, `kpi`, `shape` (rect, line, ellipse), and `custom` (section 6).
+- **Chart regions** use a small chart object: `mark` (bar, column, line, area, point, arc), `encoding` (x, y, color, size, label, tooltip), and `interactions`. The kernel compiles it to Vega-Lite. A region may instead carry a full `vegaLite` object, which the kernel uses as-is after injecting data, size and theme.
+- **Fields:** `kind` is `category` or `measure`. Version 1 allows one to three category fields and one to eight measures.
+- **Colours come from the theme.** A colour is `{ "theme": "accent1" }` (or foreground, background, and so on) unless a hex value is given explicitly. Fonts and sizes come from settings.
+- **Settings** become the format pane. Types: toggle, color, fontSize, number, text, choice.
+- **KPI regions** aggregate over the rows the visual receives (sum, avg, min, max, first, last). That is wrong for non-additive measures, and the studio says so next to the control.
+
+`examples/range-slicer-line.spec.json` in the repo is this example. Milestone 1 adds two more: a KPI card with a sparkline, and a bar chart with a target marker.
+
+## 6. The kernel
+
+```ts
+render(container: HTMLElement, spec: LayoutSpec, ctx: KernelContext): void
+```
+
+`KernelContext` is the only thing the kernel knows about its surroundings:
+
+| Member | Meaning |
+|---|---|
+| `rows` | Flat array of records keyed by field id, each with a hidden `__row` index |
+| `fields` | The bound fields with display names and formats |
+| `viewport` | Width and height in pixels |
+| `theme` | Palette, foreground, background, font, high-contrast flag |
+| `settings` | Current values of the spec's settings |
+| `select(rowIndexes, multi)` / `clearSelection()` | Tell the host which rows the user selected |
+| `applyRangeFilter(fieldId, min, max)` / `clearFilter(fieldId)` | Filter the rest of the report (the brush) |
+| `showTooltip(rowIndex, x, y)` / `hideTooltip()` | Tooltips |
+| `showContextMenu(rowIndex, x, y)` | Right-click menu |
+| `signalRendered()` | Tell the host rendering finished |
+
+Behaviour:
+
+- Each region gets an absolutely positioned child element sized from its box.
+- Chart regions render with Vega-Lite in interpreter mode (no dynamic code evaluation), so the visual runs inside Power BI's sandbox.
+- `interactions.select` wires mark clicks to `ctx.select`. `interactions.brush.asFilter` wires the brush extent to `ctx.applyRangeFilter`.
+- With no rows, the kernel draws a landing state listing the fields to add.
+- Region errors are caught per region and drawn as a small message in that region's box. One bad region never blanks the visual.
+
+### Custom regions (the escape hatch)
+
+A region of type `custom` names a module in `regions/`:
+
+```ts
+export function render(el: HTMLElement, region: Region, ctx: KernelContext): void
+```
+
+It may use D3 and the context, nothing else. No network calls, no `eval`, no access outside its element. The builder lints for this (section 10). This is how anything the chart object cannot express gets built, and it is what an agent writes when asked for something unusual.
+
+### `PowerBIAdapter` (in the visual template)
+
+- **Data:** one `table` data view mapping. Capabilities declare one data role per spec field. Rows come from `dataView.table.rows`.
+- **Selection:** selection IDs are built per table row, and `ctx.select` calls the selection manager. Because the table mapping does not support incoming highlights, selections made in other visuals arrive as filtered rows, which is the behaviour the pretend report copies.
+- **Brush filter:** `ctx.applyRangeFilter` applies an advanced filter on the bound column through the host's filter API.
+- **Format pane:** a formatting model generated from `settings`.
+- **Theme:** colours from the host colour palette, including high-contrast mode.
+- **Also wired:** tooltips, context menu, rendering started and finished events.
+
+## 7. Preview and the pretend report
+
+`packages/fake-host` gives the kernel a `PreviewAdapter` and a page that behaves like a small report:
+
+- The visual under test, in a resizable frame.
+- A plain bar chart by the first category field, and a list slicer, on the same dummy data.
+- Clicking a mark in the visual filters the companions. Clicking a companion or the slicer filters the rows the visual receives. The brush filters the companions by range.
+- A mock format pane generated from `settings`.
+- Switches for light theme, dark theme and high contrast, and an "empty data" switch to check the landing state.
+
+The preview runs inside a sandboxed iframe with scripts allowed and same-origin access denied, which mirrors how Power BI isolates visuals and contains agent-written region code.
+
+**Dummy data** comes from `packages/dummy-data`: seeded and deterministic, shaped by field type (dates become a daily or monthly sequence, text becomes a short category list, numbers become a seeded random walk). A user can drop a CSV at `data/sample.csv` instead.
+
+## 8. The agent bridge
+
+The studio never calls a model API. It runs the user's own agent as a command.
+
+### How a task runs
+
+1. The server writes a task folder `.forge/tasks/<id>/` containing `task.md` (what to do and where to write the answer), the inputs (description text, sketch JSON, or the uploaded image), the JSON Schema, and the example specs.
+2. It runs the configured command in the project folder with a one-line prompt pointing at `task.md`.
+3. The agent writes its answer as files: `candidates/*.spec.json` for proposals, `spec.json` for a revision, `regions/*.ts` for a custom region.
+4. The server validates every file against the schema and the rules in section 10. On failure it runs the agent once more with the validation errors attached. A second failure is shown to the user with the errors.
+
+### Tasks
+
+| Task | Input | Output |
+|---|---|---|
+| `propose` | description, image, or rough sketch, plus the field list | Two or three candidate specs, each with a one-line `rationale` |
+| `revise` | current spec, the user's canvas edits, an instruction in words | A new spec |
+| `custom-region` | spec, region id, an instruction | A module in `regions/` and an updated spec |
+
+### Configuration
+
+`forge.config.json` in the user's home folder or the project:
+
+```json
+{ "agent": { "preset": "claude-code" } }
+```
+
+Presets ship for Claude Code and Codex. Any other agent works through a custom command:
+
+```json
+{ "agent": { "command": "my-agent run --prompt {prompt}" } }
+```
+
+With no agent configured, the describe, upload and "ask for a change" controls are disabled with a hint, and the sketch path still works end to end.
+
+### The skill
+
+`skills/visual-forge/SKILL.md` teaches an agent the layout spec, the rules, the commands and the build loop, so an agent can use Visual Forge directly from a chat without the studio. This is the "custom visual coder skill" Mike asked for.
+
+## 9. Testing in a real report
+
+Every build produces two packages from the same code:
+
+- `dist/<name>.pbiviz`, with the visual's own GUID. This is the deliverable.
+- A **slot build** with one fixed GUID that never changes, used only for testing.
+
+The repo carries a **template test project** (`packages/test-publisher/template/`): a Power BI project with a small semantic model and a report in which a placeholder visual with the slot GUID is already registered. Microsoft supports replacing a resource that a report has already registered, so each test swaps the slot build into that project.
+
+For each test, the publisher generates `test/` in the project folder:
+
+1. A semantic model (TMDL) with one table whose rows are the dummy data, defined inline.
+2. A report (PBIR) with three visuals: the slot visual bound to the spec's fields, a core bar chart, and a core slicer.
+3. The slot build copied over the placeholder's registered files.
+
+Two ways to open it:
+
+| Path | Command | What happens |
+|---|---|---|
+| Desktop | `visual-forge test --desktop` | Opens the generated project in Power BI Desktop |
+| Service | `visual-forge test --service --workspace <id>` | Publishes model and report to a Fabric workspace through the REST API, refreshes the model, and embeds the report in the studio's Build screen |
+
+Creating the template test project is a one-time manual step in Power BI Desktop (import the placeholder visual, add it to the page, save as a project in PBIR format). Milestone 6 documents it click by click.
+
+**Prerequisite:** the tenant setting that allows visuals created with the Power BI SDK must be enabled for the user. `visual-forge doctor` says so if a test fails for that reason.
+
+## 10. Build pipeline and validation gates
+
+`visual-forge build` runs these in order and stops at the first failure:
+
+1. **Schema:** `spec.json` validates against the JSON Schema.
+2. **Bindings:** every field a region uses exists; every required field is used at least once.
+3. **Layout:** every box lies inside the canvas; no region has zero size.
+4. **Settings:** every setting referenced exists; every setting has a default.
+5. **Custom code lint:** modules in `regions/` contain no network calls, no dynamic evaluation, and no imports beyond D3 and the kernel types.
+6. **Generate:** fill the visual template: metadata from `forge.json`, capabilities (data roles, table mapping, format objects) from the spec, the spec itself embedded as a module.
+7. **Package:** run Microsoft's `pbiviz package` in a persistent build workspace whose dependencies are installed once, so later builds only swap generated files.
+8. **Verify:** the output file exists, opens as an archive, and its metadata GUID and name match `forge.json`.
+
+Packaging sits behind a `Packager` interface. `PbivizCliPackager` is the only implementation in version 1 (section 12 explains why the interface exists).
+
+## 11. Command line
+
+One entry point, `visual-forge`. Every command accepts `--json`.
+
+| Command | Does |
+|---|---|
+| `visual-forge studio [dir]` | Starts the local server and opens the studio |
+| `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder |
+| `visual-forge propose --describe "<text>" \| --image <file> \| --sketch <file>` | Runs the `propose` task |
+| `visual-forge revise "<instruction>"` | Runs the `revise` task on the current spec |
+| `visual-forge validate` | Runs gates 1 to 5 |
+| `visual-forge build` | Runs the whole pipeline |
+| `visual-forge test --desktop \| --service --workspace <id>` | Section 9 |
+| `visual-forge doctor` | Checks Node, pbiviz tools, agent command, Desktop, Fabric sign-in, tenant setting |
+
+Fabric sign-in for the service path uses the Azure CLI's signed-in user by default, or a service principal from environment variables for publishing only. Embedding the report in the studio needs a user token.
+
+## 12. The workload path (after Monday)
+
+The local studio is built so it can become a Fabric workload: a hosted web app that Fabric loads in a frame, signs the user in to, and lets contribute its own item type.
+
+### What the workload would look like
+
+A **Custom visual** item you can create in any workspace. Opening it shows the studio canvas inside Fabric. Its layout, region code, history and built `.pbiviz` are stored with the item in OneLake. The test model and report are created beside it in the same workspace. The item follows workspace permissions and can be created and edited through the Fabric API.
+
+### What carries over and what changes
+
+| Piece | Local studio | Workload |
+|---|---|---|
+| Studio screens | `apps/studio` | Same app, hosted, wrapped by the workload manifest |
+| Storage | `LocalFolderStore` | A new `FabricItemStore` behind the same `ProjectStore` interface |
+| Kernel, preview, pretend report | Browser | Unchanged |
+| Packaging | `PbivizCliPackager` (Node) | A new `BrowserPackager` or a small build service behind the same `Packager` interface |
+| AI | Runs a local agent command | Cannot run local commands. Either a model endpoint the user connects, or outside agents writing the spec into the item through the Fabric item API |
+| Real report test | Fabric REST with the user's sign-in | Same calls with the token Fabric provides |
+
+### Five rules the local build follows now, so this stays cheap
+
+1. Only `ProjectStore` touches storage.
+2. One visual is one self-contained folder.
+3. Packaging sits behind `Packager`, and the generated code stays simple enough to bundle in a browser.
+4. The agent sits behind `AgentBridge`; the studio UI only knows "run task, get result".
+5. The studio uses Fabric's design system (Fluent UI v9).
+
+### Not decided yet
+
+Hosting, the Entra app registration, the manifest, and whether to publish beyond one tenant. Those belong in a separate spec once the local version is in use.
+
+## 13. Error handling
+
+| Situation | Behaviour |
+|---|---|
+| Agent command missing or fails to start | The task fails with the command and its error output shown; the sketch path keeps working |
+| Agent returns an invalid spec | One automatic retry with the validation errors; then show the errors |
+| Agent writes outside its allowed outputs | The files are ignored and listed in a warning |
+| A region throws while drawing | That region shows a small error; the rest renders |
+| `pbiviz package` fails | Show its output and which generated file it points at |
+| First build with no dependencies installed | `build` installs them into the build workspace and says it is doing so |
+| Test publish rejected by the service | Fall back to the Desktop path and say why |
+| No Power BI Desktop found | The Desktop test is disabled with a hint; service test still offered |
+| User edits `spec.json` by hand while the studio is open | The studio reloads it and adds a history entry |
+
+## 14. Testing
+
+- **Unit tests:** schema validation (valid and invalid fixtures), chart object to Vega-Lite compilation, the dummy data generator (same seed, same data), each validation gate, capabilities generation from a spec.
+- **Kernel tests** in a headless browser: each example spec renders; a click calls `ctx.select` with the right rows; a brush calls `ctx.applyRangeFilter` with the right range; empty rows draw the landing state; a throwing custom region is contained.
+- **Agent bridge tests** with a fake agent command that writes canned files: valid output accepted; invalid output triggers exactly one retry; stray files ignored.
+- **Build smoke test:** each example spec builds to a `.pbiviz` that passes gate 8.
+- **Manual acceptance:** the range-slicer example, built and loaded through the Desktop test path, draws, cross-filters a core chart when a point is clicked, and filters it by range when brushed.
+
+## 15. Scope and build order
+
+Each milestone is usable without the next.
+
+| Milestone | Contents | Needed for Monday |
+|---|---|---|
+| 1. Spec and kernel | `spec`, `kernel`, `dummy-data`, three example specs, a bare preview page | Yes |
+| 2. Builder | Template, `PowerBIAdapter`, gates, `validate`, `build`; an example loads by hand in Power BI Desktop | Yes |
+| 3. Pretend report | `fake-host`, companions, theme and empty-data switches, mock format pane | Yes |
+| 4. Studio | Start (sketch), Refine, Test, Build screens; history and undo. No AI | Yes |
+| 5. Agent bridge and skill | `propose`, `revise`, the Candidates screen, describe and upload inputs, `SKILL.md` | Yes |
+| 6. Real report test | Template test project, Desktop path, then service path with embedding | Target |
+| 7. Custom regions | `custom-region` task, lint, sandbox checks | Target |
+
+**Out of scope for version 1:** the workload itself, a shared gallery, publishing to the organisational visual store or AppSource, certification, converting R or Python visuals, animation, matrix or hierarchical data, mobile layouts.
+
+## 16. Technical checks to run before or during the build
+
+Unknowns, each with a fallback.
+
+| Check | Fallback if it fails |
+|---|---|
+| Vega-Lite in interpreter mode runs inside the Power BI visual sandbox at acceptable size and speed | Render the basic marks with D3 inside the kernel and drop the `vegaLite` passthrough |
+| Selection IDs built from table rows cross-filter other visuals | Switch the adapter to a categorical mapping |
+| The host filter API accepts a range filter from a table-mapped visual | Make the brush select rows instead of filtering |
+| Replacing the registered slot visual's files in a project works in Desktop for a visual with different data roles | Regenerate the template test project per visual with a scripted Desktop step |
+| The service accepts the swapped report through the REST API and renders the visual | Desktop path only |
+| A user token from the Azure CLI can embed a report in the local studio | Open the report in a new browser tab instead of embedding |
+| A semantic model with inline rows refreshes through the API without credentials | Ship the dummy data as a calculated table |
+| `pbiviz package` build time with a shared dependency folder (target: under 30 seconds after the first build) | Accept slower builds; show progress |
+| Headless command lines for each agent preset | Document the custom command form for that agent |
+| A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Use a build service for the workload |
+
+## 17. Decisions already made
+
+| Decision | Chosen | Why |
+|---|---|---|
+| Where it runs | Local studio first; workload later | Fastest route to something working by Monday; Tommy also wants the workload explored in parallel |
+| AI | The user's own agent, run as a command | No key to store; matches Mike's bring-your-own-agent stance |
+| Chart rendering | Vega-Lite inside free-form regions | Agents write it well, Microsoft is moving the same way, and it avoids inventing a chart grammar |
+| Unusual visuals | Custom region modules in D3 | Keeps the common path declarative without capping what can be built |
+| Preview fidelity | One kernel shared by preview and package | What you approve is what ships |
+| Data shape | Table mapping | Flat rows are simple for people and agents; incoming selections arrive as filters |
+| Real report test | A template project with a fixed-GUID slot visual | Uses the one replacement route Microsoft documents |
+| Sketch storage | Structured JSON, never a screenshot | Mike's stated preference, and cheaper for agents to read |
+| Name | Power BI Visual Forge | Tommy's choice |

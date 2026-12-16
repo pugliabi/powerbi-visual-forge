@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.forge/
+*.pbiviz
+.env
+*.env
+.vite/
+coverage/
+*.log
+test-results/

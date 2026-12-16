@@ -1,0 +1,49 @@
+{
+  "specVersion": 1,
+  "name": "Range slicer line",
+  "description": "A line chart whose brush filters the rest of the report.",
+  "canvas": { "width": 640, "height": 360 },
+  "fields": [
+    { "id": "date", "displayName": "Date", "kind": "category", "type": "date" },
+    { "id": "value", "displayName": "Value", "kind": "measure", "type": "number" },
+    { "id": "series", "displayName": "Series", "kind": "category", "type": "text", "optional": true }
+  ],
+  "regions": [
+    {
+      "id": "title",
+      "type": "text",
+      "box": { "x": 0, "y": 0, "w": 0.7, "h": 0.14 },
+      "text": "{{field:value}} over time",
+      "style": { "role": "title" }
+    },
+    {
+      "id": "total",
+      "type": "kpi",
+      "box": { "x": 0.7, "y": 0, "w": 0.3, "h": 0.14 },
+      "value": { "field": "value", "aggregate": "sum" },
+      "label": "Total"
+    },
+    {
+      "id": "main",
+      "type": "chart",
+      "box": { "x": 0, "y": 0.14, "w": 1, "h": 0.86 },
+      "chart": {
+        "mark": "line",
+        "encoding": {
+          "x": { "field": "date" },
+          "y": { "field": "value" },
+          "color": { "field": "series" }
+        },
+        "interactions": {
+          "select": "point",
+          "brush": { "axis": "x", "asFilter": true }
+        }
+      }
+    }
+  ],
+  "settings": [
+    { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
+    { "id": "accent", "type": "color", "label": "Accent", "default": { "theme": "accent1" } },
+    { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
+  ]
+}
