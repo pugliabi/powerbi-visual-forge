@@ -1,0 +1,17 @@
+{
+  "name": "@visual-forge/builder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@visual-forge/spec": "*",
+    "@visual-forge/visual-template": "*",
+    "acorn": "^8.15.0",
+    "acorn-walk": "^8.3.4",
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.1"
+  }
+}

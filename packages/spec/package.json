@@ -1,0 +1,14 @@
+{
+  "name": "@visual-forge/spec",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./validate": "./src/validate.ts",
+    "./schema.json": "./layout-spec.v1.schema.json"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  }
+}

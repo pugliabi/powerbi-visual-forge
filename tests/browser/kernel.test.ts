@@ -1,0 +1,189 @@
+import type { LayoutSpec } from '@visual-forge/spec';
+import type { Page } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { example, EXAMPLES } from '../examples.ts';
+import { bundle, closeBrowser, openPage } from './harness.ts';
+
+/** A bare page: the kernel, dummy rows, and a context that records calls. */
+const entry = `
+import * as kernel from '@visual-forge/kernel';
+import { generateRows } from '@visual-forge/dummy-data';
+const w = window;
+w.calls = [];
+w.draw = (spec, o = {}) => new Promise(done => {
+  w.calls.length = 0;
+  const log = name => (...args) => { w.calls.push([name, ...args]); };
+  const rows = o.empty ? [] : generateRows(spec.fields).map((r, i) => ({ ...r, __row: i }));
+  w.rows = rows;
+  const ctx = { rows, fields: spec.fields, viewport: { width: 640, height: 360 }, theme: kernel.lightTheme, settings: o.settings ?? {}, signalRendered: done };
+  for (const n of ['select','clearSelection','applyRangeFilter','clearFilter','showTooltip','hideTooltip','showContextMenu']) ctx[n] = log(n);
+  kernel.render(document.getElementById('v'), spec, ctx, {
+    'regions/bad.ts': { render() { throw new Error('boom'); } },
+    'regions/dots.ts': { render(el, region, c) {
+      for (const r of c.rows) { const b = document.createElement('button'); b.textContent = c.selected.includes(r.__row) ? 'on' : 'off'; b.onclick = e => c.select([r.__row], e.ctrlKey); el.append(b); }
+    } },
+  });
+});
+w.calledWith = name => w.calls.filter(c => c[0] === name);
+`;
+
+let page: Page;
+beforeAll(async () => {
+  page = await openPage();
+  // The CSP proves the interpreter works: without 'unsafe-eval' any generated code would fail.
+  await page.setContent(`<meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline'"><div id="v"></div>`);
+  await page.addScriptTag({ content: await bundle(entry) });
+});
+afterAll(closeBrowser);
+
+const draw = (spec: LayoutSpec, o = {}) => page.evaluate(([s, opts]) => (window as any).draw(s, opts), [spec, o] as const);
+const called = (name: string): Promise<any[]> => page.evaluate(n => (window as any).calledWith(n), name);
+
+describe('kernel in a browser with eval blocked', () => {
+  it.each(EXAMPLES)('draws every region of %s', async name => {
+    const spec = example(name);
+    await draw(spec);
+    expect(await page.locator('[data-vf-region]').count()).toBe(spec.regions.length);
+    expect(await page.locator('[data-vf-state=error]').count()).toBe(0);
+    expect(await page.locator('svg .mark-group, svg path, svg rect').count()).toBeGreaterThan(0);
+    await page.locator('#v').screenshot({ path: `test-results/${name}.png` });
+  });
+
+  it('click on a bar selects its row, click again clears', async () => {
+    await draw(example('bar-target'));
+    await page.locator('.mark-rect path').nth(2).click();
+    await expect.poll(() => called('select')).toHaveLength(1);
+    const [, rows, multi] = (await called('select'))[0]!;
+    const label = await page.evaluate(i => (window as any).rows[i].category, rows[0]);
+    expect(rows).toHaveLength(1);
+    expect(multi).toBe(false);
+    expect(await page.locator('.mark-rect path').nth(2).getAttribute('aria-label')).toContain(label);
+    await page.waitForTimeout(100);
+    await page.locator('.mark-rect path').nth(2).click();
+    await expect.poll(() => called('clearSelection')).toHaveLength(1);
+  });
+
+  it('click on a line point selects the rows behind it', async () => {
+    const spec = structuredClone(example('range-slicer-line')) as any;
+    delete spec.regions[2].chart.encoding.color;
+    await draw(spec);
+    const point = (await page.locator('.mark-symbol path').nth(20).boundingBox())!;
+    await page.mouse.click(point.x + point.width / 2, point.y + point.height / 2);
+    await expect.poll(() => called('select')).toHaveLength(1);
+    const [, rows] = (await called('select'))[0]!;
+    expect(rows).toHaveLength(3);
+    expect(await page.evaluate(r => new Set(r.map((i: number) => +(window as any).rows[i].date)).size, rows)).toBe(1);
+  });
+
+  it('a drag calls applyRangeFilter once with the range, and a click clears it', async () => {
+    await draw(example('range-slicer-line'));
+    const box = (await page.locator('[data-vf-region=main] svg').boundingBox())!;
+    const at = (f: number) => box.x + box.width * f;
+    const y = box.y + box.height * 0.5;
+    await page.mouse.move(at(0.3), y);
+    await page.mouse.down();
+    await page.mouse.move(at(0.4), y, { steps: 4 });
+    await page.mouse.move(at(0.6), y, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const calls = await page.evaluate(() => (window as any).calledWith('applyRangeFilter').map(([, f, a, b]: any) => [f, +a, +b]));
+    expect(calls).toHaveLength(1);
+    const [field, min, max] = calls[0];
+    const start = +new Date(2026, 0, 1), span = 47 * 864e5;
+    expect(field).toBe('date');
+    expect((min - start) / span).toBeGreaterThan(0.18);
+    expect((min - start) / span).toBeLessThan(0.36);
+    expect((max - start) / span).toBeGreaterThan(0.5);
+    expect((max - start) / span).toBeLessThan(0.68);
+    expect(await called('select')).toHaveLength(0);
+    await page.mouse.click(at(0.8), box.y + box.height * 0.2);
+    await page.waitForTimeout(150);
+    expect(await called('clearFilter')).toEqual([['clearFilter', 'date']]);
+  });
+
+  it('hover shows the mark values and right click opens the context menu', async () => {
+    await draw(example('bar-target'));
+    const bar = page.locator('.mark-rect path').first();
+    await bar.hover();
+    const [, , , , items] = (await called('showTooltip'))[0]!;
+    expect(items.map((i: any) => i.name)).toEqual(['Category', 'Actual', 'Target']);
+    await bar.click({ button: 'right' });
+    expect((await called('showContextMenu'))[0]![1]).toBeTypeOf('number');
+  });
+
+  it('no rows draws the landing state with the fields', async () => {
+    await draw(example('range-slicer-line'), { empty: true });
+    expect(await page.locator('#v').getAttribute('data-vf-state')).toBe('landing');
+    expect(await page.locator('#v').innerText()).toMatch(/Date[\s\S]*Value[\s\S]*Series \(optional\)/);
+  });
+
+  it('contains a region that throws', async () => {
+    const spec = structuredClone(example('kpi-sparkline'));
+    spec.regions.push({ id: 'bad', type: 'custom', box: { x: 0, y: 0, w: 0.2, h: 0.2 }, module: 'regions/bad.ts' });
+    await draw(spec);
+    expect(await page.locator('[data-vf-region=bad]').innerText()).toBe('boom');
+    expect(await page.locator('[data-vf-state=error]').count()).toBe(1);
+    expect(await page.locator('[data-vf-region=spark] svg').count()).toBe(1);
+  });
+
+  // Power BI focuses a visual on mouse down and sends an update before mouse up.
+  it('survives an update between mouse down and mouse up', async () => {
+    const spec = example('range-slicer-line');
+    await draw(spec);
+    const p = (await page.locator('.mark-symbol path').nth(60).boundingBox())!;
+    const row = await page.locator('.mark-symbol path').nth(60).evaluate(e => (e as any).__data__.datum.__row);
+    await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+    await page.mouse.down();
+    const redraw = draw(spec);
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await redraw;
+    expect((await called('select')).map(c => c.slice(1))).toEqual([[[row], false]]);
+
+    await draw(spec);
+    const box = (await page.locator('[data-vf-region=main] svg').boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+    await page.mouse.down();
+    const again = draw(spec);
+    await page.waitForTimeout(80);
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5, { steps: 5 });
+    await page.mouse.up();
+    await again;
+    expect(await called('applyRangeFilter')).toHaveLength(1);
+  });
+
+  it('a click beside a point picks the nearest one, never the first of the line', async () => {
+    const spec = example('range-slicer-line');
+    await draw(spec);
+    const path = page.locator('.mark-symbol path').nth(35);
+    const p = (await path.boundingBox())!;
+    const row = await path.evaluate(e => (e as any).__data__.datum.__row);
+    await page.mouse.click(p.x + p.width / 2 + 2, p.y - 4);
+    await expect.poll(async () => (await called('select'))[0]?.[1]).toEqual([row]);
+    // Far from every point is empty space: it clears.
+    await page.waitForTimeout(100);
+    const box = (await page.locator('[data-vf-region=main] svg').boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height - 45);
+    await expect.poll(() => called('clearSelection')).toHaveLength(1);
+  });
+
+  it('a custom region sees its own selection, and a click outside clears it', async () => {
+    const spec = structuredClone(example('bar-target'));
+    spec.regions[1] = { id: 'dots', type: 'custom', box: spec.regions[1]!.box, module: 'regions/dots.ts' };
+    await draw(spec);
+    const dots = () => page.locator('[data-vf-region=dots] button').allInnerTexts();
+    await page.locator('[data-vf-region=dots] button').nth(2).click();
+    await expect.poll(dots).toEqual(['off', 'off', 'on', 'off', 'off', 'off']);
+    await page.locator('[data-vf-region=dots] button').nth(0).click({ modifiers: ['Control'] });
+    await expect.poll(dots).toEqual(['on', 'off', 'on', 'off', 'off', 'off']);
+    await page.locator('[data-vf-region=title]').click();
+    await expect.poll(dots).toEqual(Array(6).fill('off'));
+    expect((await called('select')).length).toBe(2);
+    expect((await called('clearSelection')).length).toBe(1);
+  });
+
+  it('a toggle hides its region', async () => {
+    await draw(example('range-slicer-line'), { settings: { showTitle: false } });
+    expect(await page.locator('[data-vf-region=title]').count()).toBe(0);
+  });
+});

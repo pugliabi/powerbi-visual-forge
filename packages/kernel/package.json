@@ -1,0 +1,19 @@
+{
+  "name": "@visual-forge/kernel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@visual-forge/spec": "*",
+    "d3": "^7.9.0",
+    "vega": "^6.4.0",
+    "vega-interpreter": "^2.3.0",
+    "vega-lite": "^6.5.0"
+  },
+  "devDependencies": {
+    "@types/d3": "^7.4.3"
+  }
+}

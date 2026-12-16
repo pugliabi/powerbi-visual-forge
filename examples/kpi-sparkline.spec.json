@@ -1,0 +1,45 @@
+{
+  "specVersion": 1,
+  "name": "KPI card with sparkline",
+  "description": "One big number with its trend underneath.",
+  "canvas": { "width": 320, "height": 200 },
+  "fields": [
+    { "id": "month", "displayName": "Month", "kind": "category", "type": "date" },
+    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number", "format": "$#,0" }
+  ],
+  "regions": [
+    {
+      "id": "card", "type": "shape",
+      "box": { "x": 0, "y": 0, "w": 1, "h": 1 },
+      "shape": "rect", "stroke": { "theme": "muted" }, "strokeWidth": 1
+    },
+    {
+      "id": "total", "type": "kpi",
+      "box": { "x": 0.05, "y": 0.06, "w": 0.55, "h": 0.46 },
+      "value": { "field": "sales", "aggregate": "sum" },
+      "label": "Total {{field:sales}}",
+      "style": { "align": "left" }
+    },
+    {
+      "id": "latest", "type": "kpi",
+      "box": { "x": 0.62, "y": 0.06, "w": 0.33, "h": 0.46 },
+      "value": { "field": "sales", "aggregate": "last" },
+      "label": "Latest",
+      "style": { "align": "right", "fontSize": 18, "color": { "setting": "accent" } }
+    },
+    {
+      "id": "spark", "type": "chart",
+      "box": { "x": 0.04, "y": 0.54, "w": 0.92, "h": 0.4 },
+      "chart": {
+        "mark": "area",
+        "axes": false,
+        "encoding": { "x": { "field": "month" }, "y": { "field": "sales" } },
+        "interactions": { "select": "point" }
+      }
+    }
+  ],
+  "settings": [
+    { "id": "showLatest", "type": "toggle", "label": "Latest value", "default": true, "appliesTo": "latest" },
+    { "id": "accent", "type": "color", "label": "Accent", "default": { "theme": "accent1" } }
+  ]
+}

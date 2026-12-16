@@ -1,0 +1,161 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import JSZip from 'jszip';
+import type { Page } from 'playwright';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { Packager } from '@visual-forge/builder';
+import { Forge, startServer, type StudioServer } from '@visual-forge/server';
+import { closeBrowser, openPage } from './harness.ts';
+
+// Packaging for real is the build test's job. This one only has to look like a package.
+const packager: Packager = {
+  async package(files) {
+    const { visual } = JSON.parse(String(files['pbiviz.json']));
+    const zip = new JSZip();
+    zip.file('package.json', JSON.stringify({ visual, resources: [{ file: 'resources/v.json' }] }));
+    zip.file('resources/v.json', JSON.stringify({ visual, content: { js: '1' } }));
+    return zip.generateAsync({ type: 'uint8array' });
+  },
+};
+let dir: string, studio: StudioServer, page: Page, forge: Forge;
+const problems: string[] = [];
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'vf-studio-'));
+  forge = await Forge.create(dir, { name: 'Sales', fields: 'Date:date,Value:number,Series:text?' }, packager);
+  const agent = fileURLToPath(new URL('../../packages/agent-bridge/test/fake-agent.mjs', import.meta.url));
+  await writeFile(join(dir, 'forge.config.json'), JSON.stringify({ agent: { command: `"${process.execPath}" "${agent}" {prompt}` } }));
+  studio = await startServer(forge);
+  page = await openPage();
+  await page.setViewportSize({ width: 1500, height: 900 });
+  page.on('pageerror', e => problems.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
+  await page.goto(studio.url);
+});
+afterAll(async () => { delete process.env.FAKE_AGENT; await closeBrowser(); await studio.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5 }); });
+
+const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
+const spec = async () => JSON.parse(await readFile(join(dir, 'spec.json'), 'utf8'));
+const frame = (title: string) => page.frameLocator(`iframe[title="${title}"]`);
+async function drag(from: [number, number], to: [number, number]) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+  await page.mouse.move(...to, { steps: 4 });
+  await page.mouse.up();
+}
+
+it('sketches a layout with no AI', async () => {
+  const canvas = (await page.getByRole('group', { name: 'Sketch' }).boundingBox())!;
+  const at = (x: number, y: number): [number, number] => [canvas.x + canvas.width * x, canvas.y + canvas.height * y];
+  await drag(at(0.02, 0.25), at(0.98, 0.95));
+  await page.getByRole('button', { name: 'Title', exact: true }).click();
+  await drag(at(0.02, 0.03), at(0.6, 0.2));
+  await page.getByRole('textbox', { name: 'Note' }).fill('Sales this year');
+  await page.getByRole('button', { name: 'Big number' }).click();
+  await drag(at(0.65, 0.03), at(0.98, 0.2));
+  await page.screenshot({ path: 'test-results/studio-start.png' });
+  await page.getByRole('button', { name: 'Use this layout' }).click();
+
+  await expect.poll(() => frame('Preview').locator('[data-vf-region] svg').count()).toBeGreaterThan(0);
+  const s = await spec();
+  expect(s.regions.map((r: any) => r.type)).toEqual(['chart', 'text', 'kpi']);
+  expect(s.regions[1].text).toBe('Sales this year');
+  expect(await frame('Preview').locator('body').innerText()).toContain('Sales this year');
+});
+
+it('moves, changes and undoes a region', async () => {
+  const before = await spec();
+  const chart = page.getByRole('button', { name: /^Line chart\. Arrow keys/ });
+  await chart.click({ position: { x: 200, y: 150 } });
+  await page.screenshot({ path: 'test-results/studio-refine.png' });
+  await page.getByRole('combobox', { name: 'Chart', exact: true }).selectOption('bar');
+  await expect.poll(async () => (await spec()).regions[0].chart.mark).toBe('bar');
+  expect((await spec()).regions[0].chart.encoding.x.field).toBe('value');
+
+  await page.getByRole('button', { name: /^Big number\. Arrow keys/ }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await spec()).regions[2].box.x).toBeCloseTo(before.regions[2].box.x - 0.01, 3);
+
+  for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: /Undo/ }).click(); await page.waitForTimeout(250); }
+  expect(await spec()).toEqual(before);
+  await page.getByRole('button', { name: /Redo/ }).click();
+  await expect.poll(async () => (await spec()).regions[0].chart.mark).toBe('bar');
+  await page.getByRole('button', { name: /Undo/ }).click();
+  await expect.poll(spec).toEqual(before);
+});
+
+it('resizes with the mouse', async () => {
+  await page.getByRole('button', { name: /^Line chart\. Arrow keys/ }).click({ position: { x: 200, y: 150 } });
+  const handle = (await page.locator('.refine .handle.n').boundingBox())!;
+  const before = (await spec()).regions[0].box;
+  await drag([handle.x + 6, handle.y + 6], [handle.x + 6, handle.y + 76]);
+  await expect.poll(async () => (await spec()).regions[0].box.y).toBeGreaterThan(before.y + 0.05);
+  const after = (await spec()).regions[0].box;
+  expect(after.y + after.h).toBeCloseTo(before.y + before.h, 2);
+});
+
+it('cross-filters in the Test view', async () => {
+  await tab('Test');
+  const report = frame('Pretend report');
+  await expect.poll(() => report.locator('.bar').count()).toBe(48);
+  await report.locator('.slicer label', { hasText: 'Beta' }).click();
+  await expect.poll(() => report.locator('.mark-line path').count()).toBe(1);
+  await page.screenshot({ path: 'test-results/studio-test.png' });
+  await tab('Design');
+});
+
+it('reloads when spec.json is edited by hand, and says so when the edit is broken', async () => {
+  const s = await spec();
+  s.regions[1].text = 'Edited by hand';
+  await writeFile(join(dir, 'spec.json'), JSON.stringify(s));
+  await expect.poll(() => frame('Preview').locator('body').innerText(), { timeout: 5000 }).toContain('Edited by hand');
+  const { versions } = await forge.store.history();
+  await writeFile(join(dir, 'spec.json'), '{ "specVersion": 1 }');
+  await expect.poll(() => page.locator('.banner').innerText().catch(() => ''), { timeout: 5000 }).toContain('not valid yet');
+  expect((await forge.store.history()).versions).toBe(versions);
+  await writeFile(join(dir, 'spec.json'), JSON.stringify(s));
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+});
+
+it('asks the agent, shows proposals and accepts one', async () => {
+  process.env.FAKE_AGENT = 'good';
+  await tab('Start');
+  await page.getByRole('textbox', { name: 'In your words' }).fill('a line over time');
+  await page.getByRole('button', { name: 'Show me layouts' }).click();
+  await expect.poll(() => page.getByRole('button', { name: 'Use this one' }).count(), { timeout: 10_000 }).toBe(2);
+  await expect.poll(() => frame('Preview of Two').locator('svg').count()).toBeGreaterThan(0);
+  await page.screenshot({ path: 'test-results/studio-candidates.png' });
+  await page.getByRole('button', { name: 'Use this one' }).nth(1).click();
+  await expect.poll(async () => (await spec()).name).toBe('Two');
+  expect((await spec()).rationale).toBeUndefined();
+
+  process.env.FAKE_AGENT = 'revise';
+  await page.getByRole('textbox', { name: 'Ask for a change' }).fill('Renamed by agent');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect.poll(async () => (await spec()).name).toBe('Renamed by agent');
+  process.env.FAKE_AGENT = 'crash';
+  await page.getByRole('textbox', { name: 'Ask for a change' }).fill('x');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect.poll(() => page.locator('.banner').innerText().catch(() => '')).toContain('not signed in');
+});
+
+it('builds and downloads', async () => {
+  await tab('Build and test');
+  await page.getByRole('button', { name: 'Build the visual' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download/ }).or(page.getByRole('button', { name: /Download/ })).click()]);
+  expect(download.suggestedFilename()).toBe('sales.pbiviz');
+  await page.screenshot({ path: 'test-results/studio-build.png' });
+  expect(problems).toEqual([]);
+});
+
+it('answers only its own pages', async () => {
+  const get = (headers: Record<string, string>, path = 'api/project') => page.request.fetch(studio.url + path, { headers }).then(r => r.status());
+  expect(await get({})).toBe(200);
+  expect(await get({ origin: 'https://evil.example' })).toBe(403);
+  expect(await get({ origin: 'null' })).toBe(403);
+  expect(await get({ host: 'evil.example' })).toBe(403);
+  expect(await get({}, '..%2f..%2fpackage.json')).toBe(404);
+});

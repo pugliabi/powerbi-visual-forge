@@ -1,0 +1,12 @@
+{
+  "name": "@visual-forge/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "visual-forge": "./src/main.ts"
+  },
+  "dependencies": {
+    "@visual-forge/server": "*"
+  }
+}

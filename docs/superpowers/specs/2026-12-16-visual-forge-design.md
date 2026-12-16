@@ -1,7 +1,7 @@
 # Power BI Visual Forge: design spec
 
 - **Date:** 2026-12-16
-- **Status:** Draft for Tommy's review. No code exists yet.
+- **Status:** Version 1 is built (milestones 1 to 7). The service test path has not been run against a live workspace. Section 16 holds the results of the technical checks.
 - **Owner:** Tommy Puglia (Puglia BI Consulting)
 - **Deadline:** First working version by Monday 2026-12-21 (Explicit Measures Secret Santa episode). The recipient is Mike Carlo. Keep the repo private until then.
 
@@ -188,12 +188,18 @@ render(container: HTMLElement, spec: LayoutSpec, ctx: KernelContext): void
 | `showTooltip(rowIndex, x, y)` / `hideTooltip()` | Tooltips |
 | `showContextMenu(rowIndex, x, y)` | Right-click menu |
 | `signalRendered()` | Tell the host rendering finished |
+| `ranges` (optional) | Range filters in force, so a brush survives a redraw, a bookmark or a saved report |
+| `selected` (optional) | Selected rows, when the host keeps them. Custom regions always get the rows picked in this visual |
+
+`showTooltip` also takes the mark's own values, because a mark can sum several rows. `showContextMenu` takes `null` for empty space.
 
 Behaviour:
 
 - Each region gets an absolutely positioned child element sized from its box.
 - Chart regions render with Vega-Lite in interpreter mode (no dynamic code evaluation), so the visual runs inside Power BI's sandbox.
 - `interactions.select` wires mark clicks to `ctx.select`. `interactions.brush.asFilter` wires the brush extent to `ctx.applyRangeFilter`.
+- The kernel does not redraw between pointer down and pointer up. Power BI updates a visual the moment it gets focus, and a redraw then would break the click or the drag.
+- Rows that share every category a chart shows are summed into one mark. A channel's `aggregate` changes that.
 - With no rows, the kernel draws a landing state listing the fields to add.
 - Region errors are caught per region and drawn as a small message in that region's box. One bad region never blanks the visual.
 
@@ -210,8 +216,8 @@ It may use D3 and the context, nothing else. No network calls, no `eval`, no acc
 ### `PowerBIAdapter` (in the visual template)
 
 - **Data:** one `table` data view mapping. Capabilities declare one data role per spec field. Rows come from `dataView.table.rows`.
-- **Selection:** selection IDs are built per table row, and `ctx.select` calls the selection manager. Because the table mapping does not support incoming highlights, selections made in other visuals arrive as filtered rows, which is the behaviour the pretend report copies.
-- **Brush filter:** `ctx.applyRangeFilter` applies an advanced filter on the bound column through the host's filter API.
+- **Selection:** selection IDs are built per table row, and `ctx.select` calls the selection manager. In a visual with a filtering brush, clicks go through the filter API instead (see section 16). Because the table mapping does not support incoming highlights, selections made in other visuals arrive as filtered rows, which is the behaviour the pretend report copies.
+- **Brush filter:** `ctx.applyRangeFilter` applies an advanced filter on the bound column through the host's filter API. The filter property is declared only when the spec needs it.
 - **Format pane:** a formatting model generated from `settings`.
 - **Theme:** colours from the host colour palette, including high-contrast mode.
 - **Also wired:** tooltips, context menu, rendering started and finished events.
@@ -263,6 +269,8 @@ Presets ship for Claude Code and Codex. Any other agent works through a custom c
 { "agent": { "command": "my-agent run --prompt {prompt}" } }
 ```
 
+`timeoutMinutes` (default 10) and `unsetEnv` are optional next to `preset` or `command`. `unsetEnv` hides environment variables from the agent, for example an `ANTHROPIC_API_KEY` that would override Claude Code's own sign-in.
+
 With no agent configured, the describe, upload and "ask for a change" controls are disabled with a hint, and the sketch path still works end to end.
 
 ### The skill
@@ -276,13 +284,13 @@ Every build produces two packages from the same code:
 - `dist/<name>.pbiviz`, with the visual's own GUID. This is the deliverable.
 - A **slot build** with one fixed GUID that never changes, used only for testing.
 
-The repo carries a **template test project** (`packages/test-publisher/template/`): a Power BI project with a small semantic model and a report in which a placeholder visual with the slot GUID is already registered. Microsoft supports replacing a resource that a report has already registered, so each test swaps the slot build into that project.
+The whole test project is generated. No template and no manual step is needed: the report format lets a report register a private custom visual as a `CustomVisual` resource package, and Power BI Desktop loads it from the report's `CustomVisuals` folder.
 
 For each test, the publisher generates `test/` in the project folder:
 
 1. A semantic model (TMDL) with one table whose rows are the dummy data, defined inline.
 2. A report (PBIR) with three visuals: the slot visual bound to the spec's fields, a core bar chart, and a core slicer.
-3. The slot build copied over the placeholder's registered files.
+3. The slot build, unpacked into `CustomVisuals/<slot GUID>/` and registered in `report.json`.
 
 Two ways to open it:
 
@@ -291,7 +299,7 @@ Two ways to open it:
 | Desktop | `visual-forge test --desktop` | Opens the generated project in Power BI Desktop |
 | Service | `visual-forge test --service --workspace <id>` | Publishes model and report to a Fabric workspace through the REST API, refreshes the model, and embeds the report in the studio's Build screen |
 
-Creating the template test project is a one-time manual step in Power BI Desktop (import the placeholder visual, add it to the page, save as a project in PBIR format). Milestone 6 documents it click by click.
+Desktop opens the project with empty tables. Press **Refresh now** once to load the sample rows.
 
 **Prerequisite:** the tenant setting that allows visuals created with the Power BI SDK must be enabled for the user. `visual-forge doctor` says so if a test fails for that reason.
 
@@ -319,7 +327,9 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 | `visual-forge studio [dir]` | Starts the local server and opens the studio |
 | `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder |
 | `visual-forge propose --describe "<text>" \| --image <file> \| --sketch <file>` | Runs the `propose` task |
+| `visual-forge accept <n>` | Makes proposal n the current spec |
 | `visual-forge revise "<instruction>"` | Runs the `revise` task on the current spec |
+| `visual-forge region <id> "<instruction>"` | Runs the `custom-region` task |
 | `visual-forge validate` | Runs gates 1 to 5 |
 | `visual-forge build` | Runs the whole pipeline |
 | `visual-forge test --desktop \| --service --workspace <id>` | Section 9 |
@@ -378,7 +388,7 @@ Hosting, the Entra app registration, the manifest, and whether to publish beyond
 - **Kernel tests** in a headless browser: each example spec renders; a click calls `ctx.select` with the right rows; a brush calls `ctx.applyRangeFilter` with the right range; empty rows draw the landing state; a throwing custom region is contained.
 - **Agent bridge tests** with a fake agent command that writes canned files: valid output accepted; invalid output triggers exactly one retry; stray files ignored.
 - **Build smoke test:** each example spec builds to a `.pbiviz` that passes gate 8.
-- **Manual acceptance:** the range-slicer example, built and loaded through the Desktop test path, draws, cross-filters a core chart when a point is clicked, and filters it by range when brushed.
+- **Manual acceptance** (scripted in `tests/desktop-acceptance.ts`): the range-slicer example, built and loaded through the Desktop test path, draws, cross-filters a core chart when a point is clicked, and filters it by range when brushed.
 
 ## 15. Scope and build order
 
@@ -391,27 +401,29 @@ Each milestone is usable without the next.
 | 3. Pretend report | `fake-host`, companions, theme and empty-data switches, mock format pane | Yes |
 | 4. Studio | Start (sketch), Refine, Test, Build screens; history and undo. No AI | Yes |
 | 5. Agent bridge and skill | `propose`, `revise`, the Candidates screen, describe and upload inputs, `SKILL.md` | Yes |
-| 6. Real report test | Template test project, Desktop path, then service path with embedding | Target |
+| 6. Real report test | Generated test project, Desktop path, then service path with embedding | Target |
 | 7. Custom regions | `custom-region` task, lint, sandbox checks | Target |
 
 **Out of scope for version 1:** the workload itself, a shared gallery, publishing to the organisational visual store or AppSource, certification, converting R or Python visuals, animation, matrix or hierarchical data, mobile layouts.
 
 ## 16. Technical checks to run before or during the build
 
-Unknowns, each with a fallback.
+Unknowns, each with a fallback. Results are from 2026-12-16, with Power BI Desktop 2.159 and pbiviz tools 7.2.2.
 
-| Check | Fallback if it fails |
-|---|---|
-| Vega-Lite in interpreter mode runs inside the Power BI visual sandbox at acceptable size and speed | Render the basic marks with D3 inside the kernel and drop the `vegaLite` passthrough |
-| Selection IDs built from table rows cross-filter other visuals | Switch the adapter to a categorical mapping |
-| The host filter API accepts a range filter from a table-mapped visual | Make the brush select rows instead of filtering |
-| Replacing the registered slot visual's files in a project works in Desktop for a visual with different data roles | Regenerate the template test project per visual with a scripted Desktop step |
-| The service accepts the swapped report through the REST API and renders the visual | Desktop path only |
-| A user token from the Azure CLI can embed a report in the local studio | Open the report in a new browser tab instead of embedding |
-| A semantic model with inline rows refreshes through the API without credentials | Ship the dummy data as a calculated table |
-| `pbiviz package` build time with a shared dependency folder (target: under 30 seconds after the first build) | Accept slower builds; show progress |
-| Headless command lines for each agent preset | Document the custom command form for that agent |
-| A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Use a build service for the workload |
+| Check | Result | Fallback if it fails |
+|---|---|---|
+| Vega-Lite in interpreter mode runs inside the Power BI visual sandbox at acceptable size and speed | **Passed.** Draws in Desktop. A package is about 280 KB. Tests run it with `eval` blocked | Render the basic marks with D3 inside the kernel and drop the `vegaLite` passthrough |
+| Selection IDs built from table rows cross-filter other visuals | **Passed, with a catch.** See the note below | Switch the adapter to a categorical mapping |
+| The host filter API accepts a range filter from a table-mapped visual | **Passed** in Desktop, on a date column | Make the brush select rows instead of filtering |
+| Replacing the registered slot visual's files in a project works in Desktop for a visual with different data roles | **Passed, and simpler than planned.** The whole project is generated, so nothing is replaced | Regenerate the template test project per visual with a scripted Desktop step |
+| The service accepts the swapped report through the REST API and renders the visual | **Not run.** The code is tested against a fake API only | Desktop path only |
+| A user token from the Azure CLI can embed a report in the local studio | **Not run.** The studio shows a link to the report if embedding fails | Open the report in a new browser tab instead of embedding |
+| A semantic model with inline rows refreshes through the API without credentials | **Passed in Desktop.** Not run in the service | Ship the dummy data as a calculated table |
+| `pbiviz package` build time with a shared dependency folder (target: under 30 seconds after the first build) | **Passed.** 5 to 9 seconds. The first build took about 20 to 25 | Accept slower builds; show progress |
+| Headless command lines for each agent preset | **Claude Code passed** for `propose` (text and image) and `custom-region`. **Codex not confirmed:** it starts and reads the task, but the model in the local Codex settings was refused for the account | Document the custom command form for that agent |
+| A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Not run | Use a build service for the workload |
+
+**The catch with selections.** Power BI ignores every selection from a visual that declares a `general.filter` property, and the brush needs that property. A categorical mapping would not change this. So the builder declares the property only when a chart has a filtering brush (or a custom region calls `applyRangeFilter`), and in those visuals the adapter sends clicks through the filter API too, as a tuple filter beside the range. Such a click filters other visuals where a selection would highlight them, and it is saved with the report, like a slicer.
 
 ## 17. Decisions already made
 
@@ -423,6 +435,6 @@ Unknowns, each with a fallback.
 | Unusual visuals | Custom region modules in D3 | Keeps the common path declarative without capping what can be built |
 | Preview fidelity | One kernel shared by preview and package | What you approve is what ships |
 | Data shape | Table mapping | Flat rows are simple for people and agents; incoming selections arrive as filters |
-| Real report test | A template project with a fixed-GUID slot visual | Uses the one replacement route Microsoft documents |
+| Real report test | A generated project with a fixed-GUID slot visual | Desktop loads a registered private visual from the project files, so no template is needed |
 | Sketch storage | Structured JSON, never a screenshot | Mike's stated preference, and cheaper for agents to read |
 | Name | Power BI Visual Forge | Tommy's choice |

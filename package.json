@@ -1,0 +1,27 @@
+{
+  "name": "visual-forge-monorepo",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "visual-forge": "node apps/cli/src/main.ts",
+    "studio": "node apps/cli/src/main.ts studio",
+    "build:studio": "npm run build -w @visual-forge/studio",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
+    "test:build": "vitest run --project build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "playwright": "^1.66.0",
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@visual-forge/fake-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bundle": "./src/bundle.ts",
+    "./messages": "./src/messages.ts"
+  },
+  "dependencies": {
+    "@visual-forge/dummy-data": "*",
+    "@visual-forge/kernel": "*",
+    "@visual-forge/spec": "*",
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,41 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font: 12px "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+[hidden] { display: none !important; }
+.companion { display: none; }
+main { height: 100%; }
+.visual-tile, .holder { width: 100%; height: 100%; }
+
+body[data-mode=report] { background: color-mix(in srgb, var(--fg) 8%, var(--bg)); display: flex; flex-direction: column; }
+body[data-mode=report] main {
+  flex: 1; min-height: 0; display: grid; gap: 10px; padding: 10px;
+  grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(180px, 26%) 190px;
+}
+body[data-mode=report] .tile { background: var(--bg); border-radius: 4px; box-shadow: 0 1px 3px #0003; padding: 8px 10px; min-width: 0; min-height: 0; }
+body[data-mode=report] .companion { display: flex; flex-direction: column; }
+body[data-theme=contrast] .tile, body[data-theme=contrast] .pane-tile, body[data-theme=contrast] .holder { border: 1px solid var(--fg); }
+body[data-mode=report] .visual-tile { grid-row: 1 / 3; background: none; box-shadow: none; padding: 0; border: 0; overflow: auto; }
+body[data-mode=report] .holder {
+  background: var(--bg); border-radius: 4px; box-shadow: 0 1px 3px #0003;
+  resize: both; overflow: hidden; min-width: 80px; min-height: 60px; max-width: 100%; max-height: 100%;
+}
+.pane-tile { grid-column: 3; grid-row: 1 / 3; background: var(--bg); padding: 8px 12px; overflow: auto; border-radius: 4px; }
+
+h2 { font-size: 12px; font-weight: 600; margin: 0 0 8px; }
+.bars { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 1px; }
+.bar { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.bar i { display: block; flex: none; background: var(--accent); min-height: 1px; }
+.bar span { flex: none; height: 16px; line-height: 16px; font-size: 10px; white-space: nowrap; text-align: left; }
+.slicer { overflow: auto; }
+.slicer label { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; }
+.pane label { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
+.pane input:not([type=checkbox]), .pane select { width: 84px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--muted); border-radius: 3px; padding: 2px 4px; }
+.pane input[type=color] { padding: 1px; height: 24px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+footer { padding: 0 12px 8px; min-height: 22px; color: var(--muted); }
+.tip, .menu {
+  position: fixed; z-index: 10; background: var(--bg); color: var(--fg); border: 1px solid var(--muted); border-radius: 4px;
+  padding: 6px 10px; box-shadow: 0 2px 8px #0004; pointer-events: none;
+}
+.tip div { display: flex; justify-content: space-between; gap: 14px; line-height: 1.6; }
+.menu small { color: var(--muted); }

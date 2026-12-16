@@ -1,0 +1,918 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://visual-forge.local/layout-spec.v1.schema.json",
+  "title": "Power BI Visual Forge layout spec, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string"
+    },
+    "rationale": {
+      "type": "string",
+      "description": "One line on why this layout fits. Used for proposals."
+    },
+    "canvas": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 4000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 4000
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ]
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/field"
+      },
+      "minItems": 1,
+      "maxItems": 11
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/region"
+      },
+      "minItems": 1,
+      "maxItems": 60
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/setting"
+      },
+      "maxItems": 60
+    }
+  },
+  "required": [
+    "specVersion",
+    "name",
+    "canvas",
+    "fields",
+    "regions"
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
+    },
+    "themeColor": {
+      "enum": [
+        "accent1",
+        "accent2",
+        "accent3",
+        "accent4",
+        "accent5",
+        "accent6",
+        "accent7",
+        "accent8",
+        "foreground",
+        "background",
+        "muted",
+        "good",
+        "bad"
+      ]
+    },
+    "literalColor": {
+      "description": "A theme colour (preferred) or an explicit hex value.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "theme": {
+              "$ref": "#/$defs/themeColor"
+            }
+          },
+          "required": [
+            "theme"
+          ]
+        }
+      ]
+    },
+    "settingRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "setting": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "setting"
+      ]
+    },
+    "color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/literalColor"
+        },
+        {
+          "$ref": "#/$defs/settingRef"
+        }
+      ]
+    },
+    "size": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 200
+        },
+        {
+          "$ref": "#/$defs/settingRef"
+        }
+      ]
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "description": "Fractions of the canvas, 0 to 1. Must stay inside the canvas."
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "category",
+            "measure"
+          ]
+        },
+        "type": {
+          "enum": [
+            "date",
+            "text",
+            "number"
+          ]
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string",
+          "description": "Format string such as \"0.0%\" or \"$#,0\"."
+        }
+      },
+      "required": [
+        "id",
+        "displayName",
+        "kind",
+        "type"
+      ]
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "title",
+            "subtitle",
+            "body",
+            "caption"
+          ]
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "background": {
+          "$ref": "#/$defs/color"
+        },
+        "fontSize": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": []
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "aggregate": {
+          "enum": [
+            "sum",
+            "avg",
+            "min",
+            "max",
+            "none"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "sort": {
+          "enum": [
+            "ascending",
+            "descending",
+            "value",
+            "-value"
+          ]
+        },
+        "format": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field"
+      ]
+    },
+    "interactions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "enum": [
+            "point",
+            "none"
+          ]
+        },
+        "brush": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y"
+              ]
+            },
+            "asFilter": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "axis"
+          ]
+        }
+      },
+      "required": []
+    },
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mark": {
+          "enum": [
+            "bar",
+            "column",
+            "line",
+            "area",
+            "point",
+            "arc"
+          ]
+        },
+        "encoding": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/channel"
+            },
+            "y": {
+              "$ref": "#/$defs/channel"
+            },
+            "color": {
+              "$ref": "#/$defs/channel"
+            },
+            "size": {
+              "$ref": "#/$defs/channel"
+            },
+            "label": {
+              "$ref": "#/$defs/channel"
+            },
+            "tooltip": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/channel"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/channel"
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "required": []
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "axes": {
+          "type": "boolean"
+        },
+        "legend": {
+          "type": "boolean"
+        },
+        "stack": {
+          "type": "boolean"
+        },
+        "interactions": {
+          "$ref": "#/$defs/interactions"
+        }
+      },
+      "required": [
+        "mark",
+        "encoding"
+      ]
+    },
+    "region": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "box": {
+              "$ref": "#/$defs/box"
+            },
+            "style": {
+              "$ref": "#/$defs/style"
+            },
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "box",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "box": {
+              "$ref": "#/$defs/box"
+            },
+            "style": {
+              "$ref": "#/$defs/style"
+            },
+            "type": {
+              "const": "kpi"
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "aggregate": {
+                  "enum": [
+                    "sum",
+                    "avg",
+                    "min",
+                    "max",
+                    "first",
+                    "last"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "aggregate"
+              ]
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "box",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "box": {
+              "$ref": "#/$defs/box"
+            },
+            "style": {
+              "$ref": "#/$defs/style"
+            },
+            "type": {
+              "const": "shape"
+            },
+            "shape": {
+              "enum": [
+                "rect",
+                "line",
+                "ellipse"
+              ]
+            },
+            "fill": {
+              "$ref": "#/$defs/color"
+            },
+            "stroke": {
+              "$ref": "#/$defs/color"
+            },
+            "strokeWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            },
+            "direction": {
+              "enum": [
+                "horizontal",
+                "vertical",
+                "down",
+                "up"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "box",
+            "shape"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "box": {
+              "$ref": "#/$defs/box"
+            },
+            "style": {
+              "$ref": "#/$defs/style"
+            },
+            "type": {
+              "const": "chart"
+            },
+            "chart": {
+              "$ref": "#/$defs/chart"
+            },
+            "vegaLite": {
+              "type": "object",
+              "description": "Full Vega-Lite spec without data. Use field ids as field names."
+            },
+            "interactions": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "select": {
+                  "enum": [
+                    "point",
+                    "none"
+                  ]
+                }
+              },
+              "required": []
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "box"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "chart"
+              ]
+            },
+            {
+              "required": [
+                "vegaLite"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "box": {
+              "$ref": "#/$defs/box"
+            },
+            "style": {
+              "$ref": "#/$defs/style"
+            },
+            "type": {
+              "const": "custom"
+            },
+            "module": {
+              "type": "string",
+              "pattern": "^regions/[A-Za-z0-9_-]+\\.ts$"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "options": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "box",
+            "module"
+          ]
+        }
+      ]
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "appliesTo": {
+              "description": "Region id or ids this setting controls.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "toggle"
+              ]
+            },
+            "default": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "default"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "appliesTo": {
+              "description": "Region id or ids this setting controls.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "color"
+              ]
+            },
+            "default": {
+              "$ref": "#/$defs/literalColor"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "default"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "appliesTo": {
+              "description": "Region id or ids this setting controls.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "fontSize"
+              ]
+            },
+            "default": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 200
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "default"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "appliesTo": {
+              "description": "Region id or ids this setting controls.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "number"
+              ]
+            },
+            "default": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "default"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "appliesTo": {
+              "description": "Region id or ids this setting controls.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "text"
+              ]
+            },
+            "default": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "default"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "appliesTo": {
+              "description": "Region id or ids this setting controls.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "choice"
+              ]
+            },
+            "default": {
+              "type": "string"
+            },
+            "choices": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "label"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "label",
+            "default",
+            "choices"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@visual-forge/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@visual-forge/agent-bridge": "*",
+    "@visual-forge/builder": "*",
+    "@visual-forge/dummy-data": "*",
+    "@visual-forge/fake-host": "*",
+    "@visual-forge/spec": "*",
+    "@visual-forge/store": "*",
+    "@visual-forge/test-publisher": "*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.0"
+  }
+}

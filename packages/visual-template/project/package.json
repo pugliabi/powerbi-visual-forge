@@ -1,0 +1,12 @@
+{
+  "name": "visual-forge-build-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "powerbi-visuals-api": "5.11.1"
+  },
+  "devDependencies": {
+    "powerbi-visuals-tools": "7.2.2",
+    "typescript": "5.5.4"
+  }
+}

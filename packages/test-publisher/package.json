@@ -1,0 +1,14 @@
+{
+  "name": "@visual-forge/test-publisher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@visual-forge/dummy-data": "*",
+    "@visual-forge/spec": "*",
+    "jszip": "^3.10.1"
+  }
+}

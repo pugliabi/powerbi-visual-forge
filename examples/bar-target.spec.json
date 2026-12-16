@@ -1,0 +1,43 @@
+{
+  "specVersion": 1,
+  "name": "Bar with target marker",
+  "description": "Actual as bars, with the target as a tick on each bar.",
+  "canvas": { "width": 560, "height": 360 },
+  "fields": [
+    { "id": "category", "displayName": "Category", "kind": "category", "type": "text" },
+    { "id": "actual", "displayName": "Actual", "kind": "measure", "type": "number" },
+    { "id": "target", "displayName": "Target", "kind": "measure", "type": "number" }
+  ],
+  "regions": [
+    {
+      "id": "title", "type": "text",
+      "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 },
+      "text": "{{setting:heading}}",
+      "style": { "role": "title" }
+    },
+    {
+      "id": "bars", "type": "chart",
+      "box": { "x": 0, "y": 0.12, "w": 1, "h": 0.88 },
+      "vegaLite": {
+        "encoding": { "y": { "field": "category", "type": "nominal", "sort": "-x", "title": null } },
+        "layer": [
+          {
+            "mark": { "type": "bar", "cornerRadiusEnd": 2 },
+            "encoding": { "x": { "field": "actual", "type": "quantitative", "title": "Actual and target" } }
+          },
+          {
+            "mark": { "type": "tick", "thickness": 3, "size": 24, "color": { "expr": "vfForeground" } },
+            "encoding": { "x": { "field": "target", "type": "quantitative" } }
+          }
+        ]
+      },
+      "interactions": { "select": "point" }
+    }
+  ],
+  "settings": [
+    { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
+    { "id": "heading", "type": "text", "label": "Title text", "default": "Actual against target" },
+    { "id": "accent", "type": "color", "label": "Bar colour", "default": { "theme": "accent1" } },
+    { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
+  ]
+}
