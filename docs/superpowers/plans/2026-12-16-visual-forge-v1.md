@@ -50,7 +50,7 @@ generateTestProject({ spec, rows, slotPackage }): Promise<FileMap>
 - [x] **3. Pretend report** - `packages/fake-host`. *Check:* browser tests: cross-filter both ways, brush filters companions, theme and empty switches.
 - [x] **4. Studio** - `apps/server`, `apps/studio`: Start (sketch), Refine, Test, Build, undo. *Check:* drive sketch to `.pbiviz` in a browser.
 - [x] **5. Agent bridge and skill** - `packages/agent-bridge`, Candidates screen, `skills/visual-forge/SKILL.md`. *Check:* fake-agent tests; one live run with a real agent.
-- [ ] **6. Real report test** (Desktop done, service not run) - `packages/test-publisher`, Desktop path, then service path. *Check:* open the range slicer in Power BI Desktop. Service publishing needs Tommy's go-ahead before it touches a workspace.
+- [x] **6. Real report test** - `packages/test-publisher`, Desktop path, then service path. *Check:* open the range slicer in Power BI Desktop. Service publishing needs Tommy's go-ahead before it touches a workspace.
 - [x] **7. Custom regions** - `custom-region` task, lint, sandbox checks.
 
 After each: record the outcome of any section 16 check in the spec.

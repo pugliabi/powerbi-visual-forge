@@ -1,7 +1,7 @@
 # Power BI Visual Forge: design spec
 
 - **Date:** 2026-12-16
-- **Status:** Version 1 is built (milestones 1 to 7). The service test path has not been run against a live workspace. Section 16 holds the results of the technical checks.
+- **Status:** Version 1 is built (milestones 1 to 7). Both real-report test paths have been run. Section 16 holds the results of the technical checks.
 - **Owner:** Tommy Puglia (Puglia BI Consulting)
 - **Deadline:** First working version by Monday 2026-12-21 (Explicit Measures Secret Santa episode). The recipient is Mike Carlo. Keep the repo private until then.
 
@@ -416,9 +416,9 @@ Unknowns, each with a fallback. Results are from 2026-12-16, with Power BI Deskt
 | Selection IDs built from table rows cross-filter other visuals | **Passed, with a catch.** See the note below | Switch the adapter to a categorical mapping |
 | The host filter API accepts a range filter from a table-mapped visual | **Passed** in Desktop, on a date column | Make the brush select rows instead of filtering |
 | Replacing the registered slot visual's files in a project works in Desktop for a visual with different data roles | **Passed, and simpler than planned.** The whole project is generated, so nothing is replaced | Regenerate the template test project per visual with a scripted Desktop step |
-| The service accepts the swapped report through the REST API and renders the visual | **Not run.** The code is tested against a fake API only | Desktop path only |
-| A user token from the Azure CLI can embed a report in the local studio | **Not run.** The studio shows a link to the report if embedding fails | Open the report in a new browser tab instead of embedding |
-| A semantic model with inline rows refreshes through the API without credentials | **Passed in Desktop.** Not run in the service | Ship the dummy data as a calculated table |
+| The service accepts the swapped report through the REST API and renders the visual | **Passed.** Created and then updated in a Fabric workspace, in about 30 seconds. Clicks and brushes filter the core chart | Desktop path only |
+| A user token from the Azure CLI can embed a report in the local studio | **Passed.** The studio also links to the report | Open the report in a new browser tab instead of embedding |
+| A semantic model with inline rows refreshes through the API without credentials | **Passed** in Desktop and in the service | Ship the dummy data as a calculated table |
 | `pbiviz package` build time with a shared dependency folder (target: under 30 seconds after the first build) | **Passed.** 5 to 9 seconds. The first build took about 20 to 25 | Accept slower builds; show progress |
 | Headless command lines for each agent preset | **Claude Code passed** for `propose` (text and image) and `custom-region`. **Codex not confirmed:** it starts and reads the task, but the model in the local Codex settings was refused for the account | Document the custom command form for that agent |
 | A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Not run | Use a build service for the workload |
