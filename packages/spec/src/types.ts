@@ -59,7 +59,8 @@ export interface ShapeRegion extends RegionBase {
   direction?: 'horizontal' | 'vertical' | 'down' | 'up';
 }
 
-export type Mark = 'bar' | 'column' | 'line' | 'area' | 'point' | 'arc';
+/** A lollipop is a bar drawn as a thin stem with a dot at the value. It lies down or stands up with its measure. */
+export type Mark = 'bar' | 'column' | 'lollipop' | 'line' | 'area' | 'point' | 'arc';
 
 export interface Channel {
   field: string;

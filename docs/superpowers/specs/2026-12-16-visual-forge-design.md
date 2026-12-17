@@ -168,7 +168,7 @@ The layout spec is the contract between the person, the agent, the preview and t
 
 - **Boxes are relative.** `x`, `y`, `w`, `h` are fractions of the canvas from 0 to 1, so the visual scales to any viewport. `canvas` is only the design size.
 - **Region types:** `chart`, `text`, `kpi`, `shape` (rect, line, ellipse), and `custom` (section 6).
-- **Chart regions** use a small chart object: `mark` (bar, column, line, area, point, arc), `encoding` (x, y, color, size, label, tooltip), and `interactions`. The kernel compiles it to Vega-Lite. A region may instead carry a full `vegaLite` object, which the kernel uses as-is after injecting data, size and theme.
+- **Chart regions** use a small chart object: `mark` (bar, column, lollipop, line, area, point, arc), `encoding` (x, y, color, size, label, tooltip), and `interactions`. The kernel compiles it to Vega-Lite. A region may instead carry a full `vegaLite` object, which the kernel uses as-is after injecting data, size and theme.
 - **Fields:** `kind` is `category` or `measure`. Version 1 allows one to three category fields and one to eight measures.
 - **Colours come from the theme.** A colour is `{ "theme": "accent1" }` (or foreground, background, and so on) unless a hex value is given explicitly. Fonts and sizes come from settings.
 - **Settings** become the format pane. Types: toggle, color, fontSize, number, text, choice.
@@ -272,6 +272,7 @@ One conversation, on every screen, through the `ask` task. The studio uses only 
 - **What the agent gets:** the screen, the message, the last 12 turns, the fields, the selected region, the sketch or picture, the proposals on screen, the layout's problems, and the error when the user pressed "Ask for help".
 - **What it answers with:** `forge-reply.json` holds the text, short answers to offer with a question, and a button to offer (the test report, or Build and test). The studio moves nothing forward by itself. The file sits in the project folder for the length of the task.
 - **What it may change:** on Start and "Did you mean this?" only `candidates/`. Later, `spec.json` or `candidates/`, and new files in `regions/`. It may not overwrite a region module, so undo always works.
+- **Chart guides:** `references/charts/` has one file for each of 14 kinds of chart. It says when to use the chart and when not, gives its standards, and holds one complete spec. The tests take the spec from that same file, then validate it, draw it at two sizes and click it, so the advice and the chart cannot drift apart. `chart-standards.md` holds the rules they share and names the sources. When a message names a chart, also with a typo, the bridge puts that guide first.
 - **Guides:** `skills/visual-forge/references/` has one short guide per topic: understanding the request, choosing a chart, editing the layout, clicks and filters, custom drawing, fixing Power BI problems. The bridge names the ones for the moment and lists the rest. They are plain files, so every agent can read them, and the skill uses the same ones.
 - **Memory:** `.forge/chat.json`, at most 100 entries.
 

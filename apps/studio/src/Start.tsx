@@ -1,7 +1,7 @@
 import { Button, Input, Select, Title3, Tooltip } from '@fluentui/react-components';
 import {
   AddRegular, BoxRegular, CircleRegular, CursorRegular, DataAreaRegular, DataBarHorizontalRegular, DataBarVerticalRegular, DataLineRegular, DataPieRegular,
-  DataScatterRegular, DeleteRegular, NumberSymbolSquareRegular, RectangleLandscapeRegular, SubtractRegular, TextFontRegular, TextTRegular, type FluentIcon,
+  DataScatterRegular, DeleteRegular, TextBulletListRegular, NumberSymbolSquareRegular, RectangleLandscapeRegular, SubtractRegular, TextFontRegular, TextTRegular, type FluentIcon,
 } from '@fluentui/react-icons';
 import { fieldListProblem, toId, type Field, type Sketch, type SketchKind, type SketchShape } from '@visual-forge/spec';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -13,6 +13,7 @@ export const TOOLS: { kind: SketchKind; label: string; icon: FluentIcon }[] = [
   { kind: 'line', label: 'Line chart', icon: DataLineRegular },
   { kind: 'bar', label: 'Bar chart', icon: DataBarHorizontalRegular },
   { kind: 'column', label: 'Column chart', icon: DataBarVerticalRegular },
+  { kind: 'lollipop', label: 'Lollipop chart', icon: TextBulletListRegular },
   { kind: 'area', label: 'Area chart', icon: DataAreaRegular },
   { kind: 'point', label: 'Scatter chart', icon: DataScatterRegular },
   { kind: 'arc', label: 'Donut chart', icon: DataPieRegular },
@@ -135,7 +136,8 @@ export function FieldList({ fields, onChange }: { fields: Field[]; onChange(f: F
 export function Doodle({ shape }: { shape: SketchShape }) {
   const d: Partial<Record<SketchKind, string>> = {
     line: 'M4 78 L22 52 L38 60 L58 28 L74 40 L96 14', area: 'M4 96 L4 70 L26 48 L46 58 L68 26 L96 38 L96 96 Z',
-    bar: 'M4 8 H86 V24 H4 Z M4 40 H62 V56 H4 Z M4 72 H38 V88 H4 Z', column: 'M8 96 V44 H26 V96 Z M40 96 V14 H58 V96 Z M72 96 V58 H90 V96 Z',
+    bar: 'M4 8 H86 V24 H4 Z M4 40 H62 V56 H4 Z M4 72 H38 V88 H4 Z', lollipop: 'M4 16 H82 M4 50 H58 M4 84 H34',
+    column: 'M8 96 V44 H26 V96 Z M40 96 V14 H58 V96 Z M72 96 V58 H90 V96 Z',
     point: 'M18 70 h.1 M32 48 h.1 M47 58 h.1 M58 30 h.1 M74 38 h.1 M86 16 h.1', arc: 'M50 8 A42 42 0 1 1 49.900 8 M50 30 A20 20 0 1 0 50.100 30 M50 8 V30 M92 50 H70',
     rect: 'M1 1 H99 V99 H1 Z', box: 'M1 1 H99 V99 H1 Z', ellipse: 'M50 1 A49 49 0 1 1 49.900 1',
   };
@@ -146,6 +148,7 @@ export function Doodle({ shape }: { shape: SketchShape }) {
   return (
     <svg className={`doodle ${shape.kind}`} viewBox="0 0 100 100" preserveAspectRatio={shape.kind === 'arc' ? 'xMidYMid meet' : 'none'} aria-hidden>
       <path d={shape.kind === 'rule' ? rule : d[shape.kind]} vectorEffect="non-scaling-stroke" />
+      {shape.kind === 'lollipop' && <path d="M82 16 h.1 M58 50 h.1 M34 84 h.1" vectorEffect="non-scaling-stroke" style={{ strokeWidth: 12 }} />}
     </svg>
   );
 }

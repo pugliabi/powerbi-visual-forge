@@ -50,12 +50,15 @@ export function fieldUses(region: Region, path = ''): { field: string; path: str
   if (region.type === 'chart' && region.vegaLite) {
     const derived = new Set<string>();
     const found = new Set<string>();
+    // A sum often keeps the name of the field it sums. That field is still read.
+    const summed = new Set<string>();
     walk(region.vegaLite, (key, v) => {
       if (key === 'as') for (const a of listOf(v as string | string[])) derived.add(String(a));
       if (key === 'fold') { derived.add('key').add('value'); for (const f of listOf(v as string[])) found.add(String(f)); }
       if (key === 'field' && typeof v === 'string') found.add(v);
+      if (['aggregate', 'joinaggregate', 'window'].includes(key) && Array.isArray(v)) for (const step of v as { field?: string }[]) if (step?.field) summed.add(step.field);
     });
-    for (const field of found) if (!derived.has(field) && !field.startsWith('__')) uses.push({ field, path: `${path}/vegaLite` });
+    for (const field of found) if ((!derived.has(field) || summed.has(field)) && !field.startsWith('__')) uses.push({ field, path: `${path}/vegaLite` });
   }
   return uses;
 }
@@ -91,12 +94,21 @@ function bindings(spec: LayoutSpec): Issue[] {
       used.add(use.field);
       if (!fields.has(use.field)) add(use.path, `uses field "${use.field}", which is not declared (have: ${[...fields.keys()].join(', ')})`);
     }
+    // A Vega-Lite spec can also read a field in an expression, such as "datum.actual - datum.plan".
+    if (region.type === 'chart' && region.vegaLite) {
+      const text = JSON.stringify(region.vegaLite);
+      for (const id of fields.keys()) if (new RegExp(`datum(\\.${id}\\b|\\[(\\\\"|')${id}(\\\\"|')\\])`).test(text)) used.add(id);
+    }
     if (region.type !== 'chart' || !region.chart) return;
     const { mark, encoding, interactions } = region.chart;
     if (mark === 'arc') {
       if (!encoding.size && !encoding.y) add(`${path}/chart/encoding`, 'an arc chart needs a size (or y) measure');
       if (!encoding.color) add(`${path}/chart/encoding`, 'an arc chart needs a color category');
     } else if (!encoding.x || !encoding.y) add(`${path}/chart/encoding`, `a ${mark} chart needs both x and y`);
+    if (mark === 'lollipop' && encoding.x && encoding.y) {
+      const measures = [encoding.x, encoding.y].filter(c => fields.get(c.field)?.kind === 'measure').length;
+      if (measures !== 1) add(`${path}/chart/encoding`, 'a lollipop chart needs a category on one axis and a measure on the other');
+    }
     const brush = interactions?.brush;
     if (brush) {
       const at = `${path}/chart/interactions/brush`;

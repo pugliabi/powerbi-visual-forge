@@ -92,7 +92,8 @@ export async function runTask(files: TaskFiles, agent: Agent, task: Task, option
   if (task.kind === 'ask') {
     // Proposals stay on screen until there are new ones. A module nothing uses would only confuse a later build.
     if (!result.candidates.length) await putBack(files, before, p => p.startsWith('candidates/'));
-    const used = new Set((result.spec ?? (JSON.parse(before.get('spec.json') ?? '{"regions":[]}') as LayoutSpec)).regions.map(r => (r.type === 'custom' ? r.module : '')));
+const now = result.spec ?? (JSON.parse(before.get('spec.json') ?? '{"regions":[]}') as LayoutSpec);
+    const used = new Set([now, ...result.candidates.map(c => c.spec)].flatMap(s => s.regions.map(r => (r.type === 'custom' ? r.module : ''))));
     for (const path of await files.list('regions')) if (!before.has(path) && !used.has(path)) await files.remove(path);
   }
   for (const w of result.warnings) log(w);
@@ -105,9 +106,9 @@ const outputs = (task: Task): RegExp[] =>
 
 async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<void> {
   if (task.kind === 'review') {
-    await files.write(`${dir}/task.md`, reviewText(dir));
+    const guides = await copyGuides(files, dir);
+    await files.write(`${dir}/task.md`, reviewText(dir, guides.filter(g => g.names).map(g => g.file.slice('charts/'.length))));
     await files.write(`${dir}/picture.png`, task.picture);
-    await files.write(`${dir}/guides/reviewing-the-look.md`, await readFile(new URL('skills/visual-forge/references/reviewing-the-look.md', repo), 'utf8'));
     return;
   }
   if (task.kind !== 'ask') await files.write(`${dir}/task.md`, taskText(task, dir));
@@ -116,15 +117,7 @@ async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<voi
     if (task.image) await files.write(`${dir}/${imageName(task.image.name)}`, task.image.bytes);
     if (task.sketch) await files.write(`${dir}/sketch.json`, JSON.stringify(task.sketch, null, 2));
   } else if (task.kind === 'ask') {
-    const guides: Guide[] = [];
-    const from = new URL('skills/visual-forge/references/', repo);
-    for (const file of await readdir(from)) {
-      const text = await readFile(new URL(file, from), 'utf8');
-      const about = /^---\r?\ndescription: (.+?)\r?\n---/.exec(text)?.[1];
-      if (!about) continue; // layout-spec.md is copied below for every task
-      guides.push({ file, about });
-      await files.write(`${dir}/guides/${file}`, text);
-    }
+    const guides = await copyGuides(files, dir);
     await files.write(`${dir}/task.md`, askText(task, dir, guides));
     await files.write(`${dir}/message.txt`, task.message);
     if (task.turns.length) await files.write(`${dir}/conversation.md`, task.turns.map(t => `## ${t.role === 'user' ? 'User' : 'You'}\n\n${t.text}\n`).join('\n'));
@@ -138,6 +131,25 @@ async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<voi
   await copy('packages/spec/layout-spec.v1.schema.json', 'layout-spec.v1.schema.json');
   await copy('skills/visual-forge/references/layout-spec.md', 'layout-spec.md');
   for (const name of await readdir(new URL('examples/', repo))) if (name.endsWith('.spec.json')) await copy(`examples/${name}`, `examples/${name}`);
+}
+
+/** Puts the guides in the task folder, so every agent can read them, and returns what each is about. */
+async function copyGuides(files: TaskFiles, dir: string): Promise<Guide[]> {
+  const guides: Guide[] = [];
+  const from = new URL('skills/visual-forge/references/', repo);
+  for (const folder of ['', 'charts/']) {
+    for (const name of await readdir(new URL(folder, from))) {
+      if (!name.endsWith('.md')) continue;
+      const text = await readFile(new URL(folder + name, from), 'utf8');
+      const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
+      const line = (key: string) => new RegExp(`^${key}: (.+?)\\s*$`, 'm').exec(head ?? '')?.[1];
+      const about = line('description');
+      if (!about) continue; // layout-spec.md is copied for every task
+      guides.push({ file: folder + name, about, names: line('names')?.split(/,\s*/) });
+      await files.write(`${dir}/guides/${folder}${name}`, text);
+    }
+  }
+  return guides;
 }
 
 /** Reads the answer into `result` and returns what is wrong with it, or an empty string. */
@@ -161,7 +173,7 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
       const { spec, problem } = await read(path);
       const other = spec && fieldProblem(spec, fields);
       if (problem || other) problems.push(problem ?? `${path}: ${other}`);
-      else if (!spec!.rationale?.trim()) problems.push(`${path}: needs a one-sentence "rationale".`);
+      // A missing reason is a pity, but no ground to lose a good layout.
       else result.candidates.push({ path, spec: spec! });
     }
     if (paths.length < 2) problems.push(`Write two or three proposals in candidates/. Found ${paths.length}.`);

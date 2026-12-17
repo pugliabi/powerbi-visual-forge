@@ -3,20 +3,27 @@ description: Turning a description, a picture or a rough sketch into a clear ide
 ---
 # Understanding the request
 
-Work out four things, in this order:
+Work out five things, in this order:
 
 1. **The question the visual answers.** "How did sales move?" is a trend. "Who sells most?" is a ranking. "Are we on target?" is a comparison.
 2. **The one thing to see first.** It gets the most space.
 3. **What each field is for.** A date is usually an axis. A category with a few values is a colour, with many values an axis. A second measure is often a target or last year.
-4. **What the reader does with it.** Click to filter, drag a range, or only read.
+4. **Who reads it.** Managers want one clear message in ten seconds. Analysts want to filter and compare. People who run the shop floor want to see what is wrong right now. Finance has fixed habits, see chart-standards.md.
+5. **What the reader does with it.** Click to filter, drag a range, or only read.
+
+Most of this is in the words and the fields. Use what is there and do not ask for what you can see.
 
 ## Ask or go ahead
 
 Most gaps have a sensible default, and a picture on screen is easier to react to than a question. Go ahead and say what you assumed.
 
-Ask one question only when the answers lead to different visuals and nothing given tells you which. Offer two to four short answers. Good: "Should dragging filter the whole page, or only highlight here?" Poor: "What colours would you like?"
+Ask one question only when the answers lead to different visuals and nothing given tells you which. Offer two to four short answers. Put the one you would choose first. Good: "Should dragging filter the whole page, or only highlight here?" Poor: "What colours would you like?"
 
 Ask when the request needs a field that is not in the list, such as a target or a second date. Say which field is missing and what the visual could be without it.
+
+## Stay small
+
+One visual answers one question. When a request holds several, make the main one and name the others as separate visuals. Every KPI, caption or second chart has to say something the main chart does not.
 
 ## Reading a picture
 

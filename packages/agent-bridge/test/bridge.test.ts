@@ -108,11 +108,29 @@ describe('ask', () => {
     expect(await file('conversation.md')).toMatch(/User\n\nfirst[\s\S]*You\n\nsecond/);
     expect(await file('guides/clicks-and-filters.md')).toContain('asFilter');
   });
+  it('puts the guide for a named chart in front, also when it is mistyped', async () => {
+    const first = async (message: string, step: 'start' | 'refine' = 'refine') => {
+      await store.remove('.forge/tasks');
+      await run('answer', ask({ message, step }));
+      return /Read first: (.+)\.\n/.exec((await file('task.md'))!)![1]!;
+    };
+    expect(await first('can you help build a lollioop chart?')).toMatch(/charts\/lollipop\.md/);
+    expect(await first('make it a dumb-bell')).toMatch(/charts\/dumbbell\.md/);
+    expect(await first('Actual vs Plan by product', 'start')).toMatch(/chart-standards\.md.*charts\/variance\.md.*choosing-a-chart\.md/);
+    expect(await first('put the total under the title')).not.toMatch(/charts\//);
+    expect(await file('charts/lollipop.md')).toContain('"mark": "lollipop"');
+    expect(await file('task.md')).toMatch(/charts\/waterfall\.md`: Gains and losses/);
+  });
   it('changes the layout, or proposes on the first screen', async () => {
     expect(await run('change', ask())).toMatchObject({ ok: true, spec: { name: 'Changed by ask' }, reply: { next: 'test' } });
     await store.saveSpec(spec);
     expect((await run('good', ask({ step: 'start' }))).candidates).toHaveLength(2);
     expect(await store.readSpec()).toEqual(spec);
+  });
+  it('keeps the code of a proposal that draws its own region', async () => {
+    const r = await run('propose-custom', ask({ step: 'start' }));
+    expect(r.candidates).toHaveLength(2);
+    expect(await store.list('regions')).toEqual(['regions/dial.ts']);
   });
   it('refuses a layout change on the first screen, and both kinds at once', async () => {
     for (const [mode, step, why] of [['change', 'start', /Leave spec\.json/], ['both', 'refine', /not both/]] as const) {

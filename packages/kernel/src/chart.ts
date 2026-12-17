@@ -29,18 +29,49 @@ function passthrough(source: Json, base: Json, accent: string, env: Env, size: {
   const theme = env.ctx.theme;
   const enc = (own.encoding ?? {}) as Json;
   const composed = ['facet', 'repeat', 'concat', 'hconcat', 'vconcat'].some(k => k in own) || ['row', 'column', 'facet'].some(k => k in enc);
-  const themeParams = { vfForeground: theme.foreground, vfBackground: theme.background, vfMuted: theme.muted, vfAccent: accent };
-  const dim = env.picked.size > 0 && !composed && !('opacity' in enc) && !JSON.stringify(own).includes('"aggregate"');
+  const themeParams = { vfForeground: theme.foreground, vfBackground: theme.background, vfMuted: theme.muted, vfAccent: accent, vfGood: theme.good, vfBad: theme.bad };
+  const dim = env.picked.size > 0 && !composed && !('opacity' in enc) && !sumsInEncoding(own);
   const spec: Json = {
     ...base,
     ...(composed ? { autosize: { type: 'pad' } } : { ...size, autosize: { type: 'fit', contains: 'padding' } }),
-    ...own,
+    ...fitPanels(carryPicked(own) as Json, env, size),
     ...(dim ? { encoding: { ...enc, opacity: OPACITY } } : {}),
     params: [...Object.entries(themeParams).map(([name, value]) => ({ name, value })), ...((params as Json[]) ?? [])],
     config: mergeConfig(base.config as Json, (config as Json) ?? {}),
   };
   const data = env.ctx.rows.map(r => decorate({ ...r, __rows: [r.__row] }, env));
   return { spec, data, tooltip: env.ctx.fields.map(f => ({ field: f.id })) };
+}
+
+/** `"aggregate": "sum"` inside an encoding. A transform holds a list there, and keeps track of what is picked. */
+const sumsInEncoding = (spec: Json) => /"aggregate":"/.test(JSON.stringify(spec));
+
+/** Lets a summed row stay lit when any row in it is picked. */
+function carryPicked(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(carryPicked);
+  if (!value || typeof value !== 'object') return value;
+  const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, carryPicked(v)]));
+  if (Array.isArray(out.aggregate)) out.aggregate = [...out.aggregate, { op: 'max', field: '__op', as: '__op' }];
+  return out;
+}
+
+/** Small multiples need a size per panel. Without one in the spec, the panels share the region. */
+function fitPanels(own: Json, env: Env, size: { width: number; height: number }): Json {
+  const facet = own.facet as Json | undefined;
+  const inner = own.spec as Json | undefined;
+  if (typeof facet?.field !== 'string' || !inner || 'width' in inner || 'height' in inner) return own;
+  const panels = Math.max(1, new Set(env.ctx.rows.map(r => String(r[facet.field as string]))).size);
+  const columns = Math.min(panels, typeof own.columns === 'number' ? own.columns : Math.max(1, Math.round(Math.sqrt((panels * size.width) / (size.height * 1.6)))));
+  const lines = Math.ceil(panels / columns);
+  const GAP = 14, AXIS = 44, EDGE = 22, HEADER = 22, FOOT = 26;
+  return {
+    ...own, columns, spacing: own.spacing ?? GAP,
+    spec: {
+      ...inner,
+      width: Math.max(20, Math.floor((size.width - AXIS - EDGE - GAP * (columns - 1)) / columns)),
+      height: Math.max(20, Math.floor((size.height - FOOT - (HEADER + GAP) * lines) / lines)),
+    },
+  };
 }
 
 function mergeConfig(a: Json, b: Json): Json {
@@ -76,19 +107,21 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
 
   const axes = chart.axes !== false;
   const theme = env.ctx.theme;
-  const barLike = mark === 'bar' || mark === 'column';
+  const barLike = mark === 'bar' || mark === 'column' || mark === 'lollipop';
   // Horizontal when a bar chart has its category on y, or a column chart was drawn sideways.
   const horizontal = isMeasure(x) && !isMeasure(y);
 
+  // A number on every bar says what the axis would say again.
+  const labelled = barLike && !!label && [x, y].some(c => isMeasure(c) && c!.field === label.field);
   const position = (c: Channel, other: Channel, name: 'x' | 'y'): Json => {
     const f = field(c);
     const title = c.title ?? (f.kind === 'measure' ? f.displayName : null);
     if (f.kind === 'measure') {
       return {
         field: c.field, type: 'quantitative',
-        axis: axes ? { title, labelExpr: axisLabelExpr(f, c.format), tickCount: { expr: `${name === 'x' ? 'width / 80' : 'height / 45'}` } } : null,
+        axis: axes && !labelled ? { title, labelExpr: axisLabelExpr(f, c.format), tickCount: { expr: `${name === 'x' ? 'width / 80' : 'height / 45'}` } } : null,
         // A sparkline shows shape, so it does not waste room on a zero baseline.
-        ...(axes ? {} : { scale: { zero: barLike } }),
+        ...(mark === 'lollipop' ? { scale: { zero: true } } : axes ? {} : { scale: { zero: barLike } }),
         ...((chart.stack === false && color) || (!axes && mark === 'area' && !color) ? { stack: null } : {}),
       };
     }
@@ -156,6 +189,10 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
         ...(stacked ? { [horizontal ? 'x' : 'y']: { ...(encoding[horizontal ? 'x' : 'y'] as Json), stack: 'zero' } } : {}),
       },
     });
+  } else if (mark === 'lollipop') {
+    const [value, base] = horizontal ? ['x', 'x2'] : ['y', 'y2'];
+    layers.push({ mark: { type: 'rule', strokeWidth: 2, cursor: 'pointer' }, encoding: { [base]: { datum: 0 }, opacity: OPACITY }, params });
+    layers.push({ mark: { type: 'point', filled: true, size: 130, cursor: 'pointer' }, encoding: { [value]: { ...(encoding[value] as Json) }, opacity: OPACITY } });
   } else {
     const sized = mark === 'point' && amount
       ? { size: { field: amount.field, type: 'quantitative', scale: { range: [30, 700] }, legend: chart.legend === false || !axes ? null : { title: field(amount).displayName, orient: 'top' } } }
@@ -169,8 +206,17 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
     });
   }
   if (label && mark !== 'arc') {
-    const place = horizontal ? { align: 'left', dx: 4 } : { align: 'center', dy: -8 };
-    layers.push({ mark: { type: 'text', ...place }, encoding: { text: { field: '__label' }, color: { value: theme.foreground } } });
+    const gap = mark === 'lollipop' ? 10 : 4;
+    const text = (sign: 1 | -1): Json => ({
+      mark: { type: 'text', ...(horizontal ? { align: sign > 0 ? 'left' : 'right', dx: sign * gap } : { align: 'center', dy: -sign * (gap + 4) }) },
+      encoding: { text: { field: '__label' }, color: { value: theme.foreground } },
+    });
+    const value = [x, y].find(isMeasure)?.field;
+    // The label of a negative bar goes on the other side, away from the bar.
+    if (barLike && value && data.some(d => Number(d[value]) < 0)) {
+      const of = `datum[${JSON.stringify(value)}]`;
+      layers.push({ transform: [{ filter: `${of} >= 0` }], ...text(1) }, { transform: [{ filter: `${of} < 0` }], ...text(-1) });
+    } else layers.push(text(1));
   }
 
   const tips = listOf(enc.tooltip).map(bound).filter((t): t is Channel => !!t);

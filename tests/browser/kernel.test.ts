@@ -1,7 +1,7 @@
 import type { LayoutSpec } from '@visual-forge/spec';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { example, EXAMPLES } from '../examples.ts';
+import { example, EXAMPLES, recipe, RECIPES } from '../examples.ts';
 import { bundle, closeBrowser, openPage } from './harness.ts';
 
 /** A bare page: the kernel, dummy rows, and a context that records calls. */
@@ -15,7 +15,7 @@ w.draw = (spec, o = {}) => new Promise(done => {
   const log = name => (...args) => { w.calls.push([name, ...args]); };
   const rows = o.empty ? [] : generateRows(spec.fields).map((r, i) => ({ ...r, __row: i }));
   w.rows = rows;
-  const ctx = { rows, fields: spec.fields, viewport: { width: 640, height: 360 }, theme: kernel.lightTheme, settings: o.settings ?? {}, signalRendered: done };
+  const ctx = { rows, fields: spec.fields, viewport: { width: spec.canvas.width * (o.size ?? 1), height: spec.canvas.height * (o.size ?? 1) }, selected: o.selected, theme: kernel.lightTheme, settings: o.settings ?? {}, signalRendered: done };
   for (const n of ['select','clearSelection','applyRangeFilter','clearFilter','showTooltip','hideTooltip','showContextMenu']) ctx[n] = log(n);
   kernel.render(document.getElementById('v'), spec, ctx, {
     'regions/bad.ts': { render() { throw new Error('boom'); } },
@@ -40,6 +40,41 @@ const draw = (spec: LayoutSpec, o = {}) => page.evaluate(([s, opts]) => (window 
 const called = (name: string): Promise<any[]> => page.evaluate(n => (window as any).calledWith(n), name);
 
 describe('kernel in a browser with eval blocked', () => {
+  it.each(RECIPES)('draws the %s recipe at any size, and a click selects', async name => {
+    const spec = recipe(name);
+    for (const size of [1, 0.4]) {
+      await draw(spec, { size });
+      expect(await page.locator('[data-vf-state=error]').allInnerTexts()).toEqual([]);
+      expect(await page.locator('[data-vf-region] svg .role-mark path, [data-vf-region] svg .role-mark line').count()).toBeGreaterThan(2);
+      const spill = await page.evaluate(() => [...document.querySelectorAll('[data-vf-region] svg')].map(s => s.getBoundingClientRect().width - s.parentElement!.getBoundingClientRect().width));
+      expect(Math.max(...spill)).toBeLessThanOrEqual(4);
+    }
+    await draw(spec);
+    // Any mark that stands for data. Totals and averages stand for all rows and select nothing.
+    for (const mark of await page.locator('.mark-symbol.role-mark path, .mark-rect.role-mark path').all()) {
+      await mark.click({ force: true });
+      if ((await called('select')).length) break;
+    }
+    expect((await called('select')).length).toBeGreaterThan(0);
+  });
+
+  it('keeps gains on the right and losses on the left when there is little room', async () => {
+    await draw(recipe('variance'), { size: 0.4 });
+    const sides = await page.evaluate(() => {
+      const region = document.querySelector('[data-vf-region=diff]')!;
+      const zero = region.querySelector('.mark-rule line')!.getBoundingClientRect().x;
+      return [...region.querySelectorAll('.mark-rect path')].map(b => { const r = b.getBoundingClientRect(); const d = (b as any).__data__.datum.diff; return d === 0 || (d > 0) === (r.x + r.width / 2 > zero); });
+    });
+    expect(sides).toHaveLength(6);
+    expect(sides.every(Boolean)).toBe(true);
+  });
+
+  it('dims the rest when a summed mark is picked', async () => {
+    await draw(recipe('dumbbell'), { selected: [0] });
+    const lit = await page.locator('[data-vf-region=main] .mark-symbol.role-mark path').evaluateAll(ps => ps.map(p => Number((p as any).__data__.opacity)));
+    expect(new Set(lit)).toEqual(new Set([1, 0.3]));
+  });
+
   it.each(EXAMPLES)('draws every region of %s', async name => {
     const spec = example(name);
     await draw(spec);

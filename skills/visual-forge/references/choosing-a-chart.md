@@ -1,25 +1,52 @@
 ---
-description: Which chart answers which question, and how to offer real alternatives. Read it before proposing layouts or when asked which chart fits.
+description: Which chart answers which question, where to find the guide for each chart, and how to offer real alternatives. Read it before proposing layouts or when asked which chart fits.
 ---
 # Choosing the chart
 
-| The question | Use | Notes |
+Start from the question, then look at the data. The file in the last column has the standards for that chart and a complete, tested spec. **Read it before you make that chart, also when you think you know it.**
+
+| The question | Chart | Guide in `charts/` |
 |---|---|---|
-| How did it change over time? | `line` | `area` for one series, or when the total matters as much as the parts |
-| Who is biggest? | `bar`, sorted with `"sort": "-value"` on the category | Long names stay readable |
-| How do a few ordered groups compare? | `column` | Months, sizes, age bands |
-| How do parts make up a whole? | Stacked `bar` or `column` | `arc` only for two to five parts |
-| Are two measures related? | `point` | Put a category on `color`, a third measure on `size` |
-| Are we on target? | A `vegaLite` layer: a bar with a tick for the target | Needs a second measure. `bar-target` in the examples does this |
-| What is the number right now? | `kpi` | With a small `line` chart under it, `axes: false`, for the direction. See `kpi-sparkline` |
+| Who is highest? | `bar` lying down for a few names, `lollipop` for many or close values | lollipop.md |
+| How did it move? | `line`, or `column` for up to six moments | line.md |
+| Are we above or below plan? | Variance bars and pins | variance.md |
+| Did each reach its target? | Bullet | bullet.md |
+| How big is the gap between two values? | Dumbbell | dumbbell.md |
+| Who rose and who fell between two moments? | Slope | slope.md |
+| How did the ranking change? | Bump | bump.md |
+| What drove the change? | Waterfall | waterfall.md |
+| What is the total made of? | Stacked bars, sometimes `arc` | part-to-whole.md |
+| Which few make up most of it? | Pareto | pareto.md |
+| Do the groups behave the same? | Small multiples | small-multiples.md |
+| Where in the grid is it high? | Heatmap | heatmap.md |
+| Do two measures go together? | `point` | scatter.md |
+| What is normal, and what is unusual? | Strip, histogram, box plot | distribution.md |
+| What is the number right now? | `kpi`, with a small `line` without axes | `kpi-sparkline` in the examples |
 
-## Limits that decide it
+## When they name a chart
 
-- More than about six colours cannot be told apart. Put the category on an axis, or use small multiples in `vegaLite`.
-- Bars and columns start at zero. Lines do not have to.
+Make the chart they asked for. Then check its "Use something else" list against their fields. If it does not fit, say why in one sentence and offer the better one beside it. Do not swap it without saying so.
+
+| Asked for | What to do |
+|---|---|
+| Gauge, speedometer | Offer a bullet chart. Draw the gauge as a custom region if they prefer it |
+| Pie or donut with more than five parts | Offer sorted bars |
+| Combo chart with two axes | Two charts under each other, one time axis |
+| Funnel | `bar` in the order of the steps, with the share of the first step as the label. Power BI has its own funnel too |
+| Radar | Small multiples, or a dumbbell for two items |
+| Treemap, sankey, word cloud | Treemap: part-to-whole.md. Sankey: a custom region, for a few flows. Word cloud: a lollipop |
+| Map | Not possible here. Power BI's own map does it |
+| 3D anything | The same chart, flat |
+
+## What the fields allow
+
+- A chart that needs two measures, such as a target or last year, cannot be made from one. Ask for the missing field.
+- The field decides how many marks there are. "Region" may have four values and "Customer" four thousand.
 - A `kpi` adds up the rows the visual receives. It is wrong for ratios, averages of averages and distinct counts. Leave it out and say a Power BI card shows that number correctly.
-- A plain chart that Power BI already has is a fair answer too. If a core visual does the whole job, say so, then say what this one could add: a range drag, a layout, or labels the core one cannot do.
+- If a core Power BI visual does the whole job, say so, then say what this one adds: a range drag, a layout, or a chart that Power BI does not have.
 
 ## Offering alternatives
 
-Two or three proposals should differ in the question they answer best or in how they are read, such as a trend next to a ranking. A change of colour or a title moved to the other side is not an alternative. Put the one you would pick first. Its `rationale` says what the reader will see, not which features it uses.
+Two or three proposals should differ in the question they answer best or in how they are read, such as a ranking next to a trend. A change of colour is not an alternative. Put the one you would pick first. Its `rationale` says what the reader will see, not which features it uses. When they named a chart, the first proposal is that chart.
+
+Every proposal has to pass the standards of its own chart guide. Do not fill up the list with a form the guide warns about, such as a lollipop for each of 48 days. Two good proposals beat three.

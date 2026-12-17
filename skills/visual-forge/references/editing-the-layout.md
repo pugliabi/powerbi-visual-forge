@@ -20,6 +20,10 @@ Change `displayName`, `label` or `text` when someone asks for another name.
 - When one region grows, shrink or move its neighbour in the same edit. Boxes may not overlap or leave the canvas.
 - Check the smallest size the visual will be used at. If a chart would end up under about a third of the height, take something out.
 
+## Changing the chart type
+
+Read the guide for the new chart in `charts/` first. Keep the fields, region ids and settings. Take over what still makes sense, such as clicks and the accent colour, and say what was lost, such as a range drag.
+
 ## Labels and colour
 
 - Give an axis a `title` only when the visual's title does not already say it.

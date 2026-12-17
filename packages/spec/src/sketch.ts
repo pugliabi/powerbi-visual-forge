@@ -13,7 +13,7 @@ export interface SketchShape {
 }
 export interface Sketch { canvas: { width: number; height: number }; shapes: SketchShape[] }
 
-export const isChartKind = (kind: SketchKind): kind is Mark => ['bar', 'column', 'line', 'area', 'point', 'arc'].includes(kind);
+export const isChartKind = (kind: SketchKind): kind is Mark => ['bar', 'column', 'lollipop', 'line', 'area', 'point', 'arc'].includes(kind);
 
 /** Builds one region with sensible bindings. Shared by the sketch path and the "add region" menu. */
 export function makeRegion(shape: Omit<SketchShape, 'id'>, fields: Field[], taken: string[]): Region {
@@ -54,6 +54,9 @@ function makeChart(id: string, mark: Mark, box: Box, fields: Field[]): Region {
 
   if (mark === 'arc') return region({ size: { field: main.id }, color: { field: axis.id } });
   if (mark === 'point' && second) return region({ x: { field: main.id }, y: { field: second.id }, color: { field: axis.id } });
+  if (mark === 'lollipop') { // one dot per name, longest first. Labels replace the axis.
+    return region({ x: { field: main.id }, y: { field: axis.id, ...(axis.type === 'text' ? { sort: '-value' } : {}) }, label: { field: main.id } });
+  }
   if (mark === 'bar') return region({ x: { field: main.id }, y: { field: axis.id, ...(axis.type === 'text' ? { sort: '-value' } : {}) }, ...color });
   const brushable = (mark === 'line' || mark === 'area') && axis.type === 'date';
   return region(

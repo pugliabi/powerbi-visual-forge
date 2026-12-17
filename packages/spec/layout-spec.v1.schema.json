@@ -323,6 +323,7 @@
           "enum": [
             "bar",
             "column",
+            "lollipop",
             "line",
             "area",
             "point",

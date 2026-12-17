@@ -32,6 +32,8 @@ switch (mode) {
   case 'question': reply({ text: 'Should dragging filter the page?', choices: ['Yes, the page', 'Only highlight'] }); break;
   case 'change': { const s = JSON.parse(readFileSync('spec.json', 'utf8')); s.name = 'Changed by ask'; put('spec.json', s); reply({ text: 'I renamed it.', next: 'test' }); break; }
   case 'both': put('spec.json', { ...one, name: 'Both', rationale: undefined }); propose(one, one); break;
+  case 'propose-custom': mkdirSync('regions', { recursive: true }); put('regions/dial.ts', 'export function render(el: HTMLElement) { el.textContent = "dial"; }');
+    propose({ ...one, regions: [...one.regions.slice(0, 2), { id: 'main', type: 'custom', box: one.regions[2].box, module: 'regions/dial.ts', fields: one.fields.map(f => f.id) }] }, one); break;
   case 'no-reply': if (retry) reply({ text: 'Now I answer.' }); break;
   case 'rewrite-region': mkdirSync('regions', { recursive: true }); put(retry ? 'regions/dots2.ts' : 'regions/dots.ts', 'export function render(el: HTMLElement) { el.textContent = "new"; }');
     { const s = JSON.parse(readFileSync('spec.json', 'utf8')); s.name = 'Dots'; s.regions[0] = { id: s.regions[0].id, type: 'custom', box: s.regions[0].box, module: retry ? 'regions/dots2.ts' : 'regions/dots.ts', fields: s.fields.map(f => f.id) }; put('spec.json', s); }

@@ -1,7 +1,7 @@
 import { Button, Checkbox, Field as Labelled, Input, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Select, Subtitle2, Textarea, Tooltip } from '@fluentui/react-components';
 import { AddRegular, ArrowLeftRegular, DeleteRegular, PositionBackwardRegular, PositionForwardRegular } from '@fluentui/react-icons';
 import {
-  fieldListProblem, isSettingRef, listOf, moveRegion, tidy, toId, updateRegion, type Aggregate, type Channel, type Chart, type ChartRegion, type Color, type CustomRegion,
+  fieldListProblem, isChartKind, isSettingRef, listOf, moveRegion, tidy, toId, updateRegion, type Aggregate, type Channel, type Chart, type ChartRegion, type Color, type CustomRegion,
   type Field, type KpiRegion, type LayoutSpec, type Mark, type Region, type Setting, type ShapeRegion, type Style, type TextRegion, type ThemeColor,
 } from '@visual-forge/spec';
 import { useState } from 'react';
@@ -212,7 +212,8 @@ function ChartProps({ chart, set, fields }: { chart: Chart; set: Set; fields: Fi
     if (mark === 'arc') return put({ mark, encoding: { ...rest, size: size ?? (isMeasure(x) ? x : y), color: color ?? (isMeasure(x) ? y : x) }, interactions: { select: chart.interactions?.select } });
     if (chart.mark === 'arc') { x = color ?? { field: categories[0]!.id }; y = size ?? { field: measure.id }; color = undefined; size = undefined; }
     const sideways = isMeasure(x) && !isMeasure(y);
-    if ((mark === 'bar') !== sideways && mark !== 'point' && !(isMeasure(x) && isMeasure(y))) [x, y] = [y, x];
+    // A lollipop works both ways, so it stays as it is.
+    if ((mark === 'bar') !== sideways && mark !== 'point' && mark !== 'lollipop' && !(isMeasure(x) && isMeasure(y))) [x, y] = [y, x];
     const brush = chart.interactions?.brush;
     put({ mark, encoding: { ...rest, x, y, ...(color ? { color } : {}), ...(size ? { size } : {}) }, interactions: { ...chart.interactions, ...(brush ? { brush: { ...brush, axis: isMeasure(x) ? 'y' : 'x' } } : {}) } });
   };
@@ -225,10 +226,10 @@ function ChartProps({ chart, set, fields }: { chart: Chart; set: Set; fields: Fi
   const axis = isMeasure(enc.x) ? 'y' : 'x';
   const along = fields.find(f => f.id === enc[axis]?.field);
   const canBrush = chart.mark !== 'arc' && along?.kind === 'category' && along.type !== 'text';
-  const canSort = along?.type === 'text' && (chart.mark === 'bar' || chart.mark === 'column');
+  const canSort = along?.type === 'text' && ['bar', 'column', 'lollipop'].includes(chart.mark);
   return (
     <>
-      <Pick label="Chart" value={chart.mark} options={Object.fromEntries(TOOLS.slice(0, 6).map(t => [t.kind, t.label]))} onChange={m => setMark(m as Mark)} />
+      <Pick label="Chart" value={chart.mark} options={Object.fromEntries(TOOLS.filter(t => isChartKind(t.kind)).map(t => [t.kind, t.label]))} onChange={m => setMark(m as Mark)} />
       {names.map(n => (
         <Pick key={n} label={CHANNELS[n]} value={enc[n]?.field ?? ''} options={{ ...(required.includes(n) ? {} : { '': 'None' }), ...Object.fromEntries(fields.filter(f => (n === 'size' ? f.kind === 'measure' : true)).map(f => [f.id, f.displayName])) }}
           onChange={f => setChannel(n, f)} />

@@ -75,6 +75,12 @@ Each one works on the current folder or `--dir <folder>`, and takes `--json`.
 
 To use your own sample data, save it as `data/sample.csv` in the project folder, with one column per field.
 
+## Charts it knows
+
+Ask for a chart by name, or for advice. The assistant has standards and a tested layout for lollipop, variance (IBCS style), dumbbell, slope, bullet, waterfall, stacked and 100% bars, small multiples, line, heatmap, scatter, distribution, bump and Pareto charts. It makes the chart you ask for, and says so when another one would suit your data better.
+
+Lollipop is also a chart type of its own, in the sketch tools and the chart list.
+
 ## For agents
 
 [`skills/visual-forge/SKILL.md`](skills/visual-forge/SKILL.md) teaches an agent to build visuals from a chat, without the studio. [`layout-spec.md`](skills/visual-forge/references/layout-spec.md) describes the one file it writes. The other files in `references/` are short guides for each step. The Ask panel gives its agent the same ones, so improving a guide improves both.

@@ -28,6 +28,7 @@ Read the one that fits before you act.
 |---|---|
 | Working out what a description, picture or sketch means | [understanding-the-request.md](references/understanding-the-request.md) |
 | Choosing or comparing charts | [choosing-a-chart.md](references/choosing-a-chart.md) |
+| Making any chart | [chart-standards.md](references/chart-standards.md), and the guide for that chart in [references/charts/](references/charts/): lollipop, variance, dumbbell, slope, bullet, waterfall, part to whole, small multiples, line, heatmap, scatter, distribution, bump, pareto |
 | Changing a layout | [editing-the-layout.md](references/editing-the-layout.md) |
 | Selecting, cross-filtering, dragging a range | [clicks-and-filters.md](references/clicks-and-filters.md) |
 | Drawing what charts cannot | [custom-drawing.md](references/custom-drawing.md) |

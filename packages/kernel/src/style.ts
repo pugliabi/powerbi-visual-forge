@@ -91,6 +91,9 @@ export function vegaConfig(theme: Theme, accent: string, labelSize: number): Rec
     font: theme.font,
     view: { stroke: null },
     mark: { color: accent },
+    // Vega-Lite draws rules in black, and points see-through. Neither suits a dark report.
+    rule: { color: accent },
+    point: { opacity: 1 },
     axis: { ...text, gridColor: theme.muted, gridOpacity: theme.highContrast ? 0.5 : 0.25, domainColor: theme.muted, tickColor: theme.muted, labelLimit: 140 },
     legend: { ...text, symbolType: 'circle' },
     header: text,

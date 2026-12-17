@@ -5,6 +5,8 @@ description: Judging a picture of the finished visual and saying what to fix. Re
 
 The picture is one sheet with four views: as designed, at half size, in a dark report and in high contrast. The numbers are sample data, so judge how they are shown and not what they say.
 
+First name the chart. If `charts/` has a guide for it, read its "Standards" and check them one by one against the picture. Then go through the list below.
+
 ## Look for, in this order
 
 1. **It did not draw.** A caption says so, or a view is empty.
@@ -22,6 +24,7 @@ The picture is one sheet with four views: as designed, at half size, in a dark r
 
 ## What to report
 
+- A broken standard before a matter of space: a bar that does not start at zero, names that are not sorted, ends of a dumbbell that nobody can tell apart.
 - Only what you can point at in the picture. Do not guess about clicks, data or speed.
 - The one to four problems most worth fixing, worst first. Matters of taste are not problems.
 - Not that text or a chart starts exactly at the edge of the visual. Power BI puts its own padding around it.

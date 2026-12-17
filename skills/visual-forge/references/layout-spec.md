@@ -75,9 +75,10 @@ Every region has an `id`, a `type` and a `box`. Later regions draw on top of ear
 }
 ```
 
-- `mark`: `bar` (horizontal: measure on x, category on y), `column` (vertical: category on x, measure on y), `line`, `area`, `point`, `arc`.
+- `mark`: `bar` (horizontal: measure on x, category on y), `column` (vertical: category on x, measure on y), `lollipop` (a thin stem and a dot, lying down or standing up like a bar), `line`, `area`, `point`, `arc`.
 - `encoding`: `x`, `y`, `color`, `size`, `label`, `tooltip`. All marks but `arc` need `x` and `y`. `arc` needs `size` (a measure) and `color` (a category).
 - A channel is `{ "field": "id" }` plus optional `title`, `format`, `aggregate` (`sum`, `avg`, `min`, `max`, `none`) and `sort` (`ascending`, `descending`, `value`, `-value`). Use `"sort": "-value"` on a bar chart's category to put the biggest first.
+- `label` writes a value beside each mark. On bars, columns and lollipops, a label for the measure replaces the value axis.
 - `tooltip` takes one channel or a list. Without it, the tooltip shows every field in the chart.
 - `color` on the chart (not in `encoding`) sets one fixed colour. Leave it out to follow the accent setting.
 - `axes: false` hides axes, for sparklines. `legend: false` hides the legend. `stack: false` overlaps instead of stacking.
@@ -90,7 +91,7 @@ Anything the chart object cannot express can be a full Vega-Lite spec instead of
 { "id": "bars", "type": "chart", "box": {}, "vegaLite": { "layer": [] }, "interactions": { "select": "point" } }
 ```
 
-Leave out `data`, `width`, `height` and `$schema`. Use field ids as field names. For theme colours use `{ "expr": "vfForeground" }`, `vfBackground`, `vfMuted` or `vfAccent`. Loading data from an address does not work.
+Leave out `data`, `width`, `height` and `$schema`. Use field ids as field names. For theme colours use `{ "expr": "vfForeground" }`, `vfBackground`, `vfMuted`, `vfAccent`, `vfGood` or `vfBad`. Rows that a `transform` sums up can still be clicked when they keep their category field. A `facet` without a `width` and `height` in its `spec` fills the region. Loading data from an address does not work.
 
 ### custom
 
@@ -123,5 +124,6 @@ These become the format pane. Each has an `id`, `type`, `label` and `default`.
 
 - Say the main thing once, large. One chart with a title and perhaps one KPI beats four small charts.
 - A title needs about 0.12 to 0.16 of the height. A KPI needs at least 0.14. Give charts the rest.
-- Use `line` or `area` for dates, `bar` for names, `column` for a few ordered groups, `arc` only for two to five parts of a whole.
+- Use `line` or `area` for dates, `bar` or `lollipop` for names, `column` for a few ordered groups, `arc` only for two to five parts of a whole.
+- `charts/` has a guide with a complete spec for 14 kinds of chart. `chart-standards.md` has the rules they share.
 - Leave no large empty areas and no overlaps.

@@ -67,6 +67,11 @@ export function generateRows(fields: Field[], options: DummyOptions = {}): Row[]
       columns.set(m.id, base.map(v => round(v * (0.85 + next() * 0.3), percent)));
       continue;
     }
+    // A change goes both ways, so charts of gains and losses have some of each.
+    if (/change|variance|delta|difference|gain|net flow/i.test(m.displayName)) {
+      columns.set(m.id, combos.map(() => round(percent ? (next() - 0.4) * 0.5 : (next() - 0.4) * 500, percent)));
+      continue;
+    }
     let level = 0;
     const overTime = order.at(-1)?.type !== 'text';
     columns.set(m.id, combos.map((_, i) => {

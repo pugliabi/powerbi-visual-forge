@@ -77,7 +77,7 @@ const schema = {
       brush: obj({ axis: oneOf('x', 'y'), asFilter: bool }, ['axis']),
     }),
     chart: obj({
-      mark: oneOf('bar', 'column', 'line', 'area', 'point', 'arc'),
+      mark: oneOf('bar', 'column', 'lollipop', 'line', 'area', 'point', 'arc'),
       encoding: obj({
         x: ref('channel'), y: ref('channel'), color: ref('channel'), size: ref('channel'), label: ref('channel'),
         tooltip: { oneOf: [ref('channel'), { type: 'array', items: ref('channel'), minItems: 1 }] },
