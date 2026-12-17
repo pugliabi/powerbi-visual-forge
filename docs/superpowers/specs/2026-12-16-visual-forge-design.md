@@ -263,13 +263,20 @@ The studio never calls a model API. It runs the user's own agent as a command.
 { "agent": { "preset": "claude-code" } }
 ```
 
-Presets ship for Claude Code and Codex. Any other agent works through a custom command:
+Presets ship for Claude Code (`claude-code`), Codex (`codex`) and GitHub Copilot (`copilot`). `none` turns the AI steps off. Any other agent works through a custom command, which applies when no preset is set:
 
 ```json
 { "agent": { "command": "my-agent run --prompt {prompt}" } }
 ```
 
-`timeoutMinutes` (default 10) and `unsetEnv` are optional next to `preset` or `command`. `unsetEnv` hides environment variables from the agent, for example an `ANTHROPIC_API_KEY` that would override Claude Code's own sign-in.
+Optional next to `preset`:
+
+- `signIn`: `subscription` (default) uses the account the agent itself is signed in to, and hides the keys and tokens that would override it (`ANTHROPIC_API_KEY`, `CODEX_API_KEY`, `GH_TOKEN` and the like). `api-key` lets them through. No key is ever stored here.
+- `model`: passed to the agent.
+
+`timeoutMinutes` (default 10) and `unsetEnv` (more variables to hide) work with a preset or a command.
+
+The studio's Settings screen and `visual-forge agent` edit the home folder's file, show what is installed and signed in, and can check an agent by having it write one small file. That check is the only sure one: an agent can be signed in and still be refused a model or blocked by a company policy.
 
 With no agent configured, the describe, upload and "ask for a change" controls are disabled with a hint, and the sketch path still works end to end.
 
@@ -324,6 +331,7 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 
 | Command | Does |
 |---|---|
+| `visual-forge app [folder]` | Opens the studio on a home screen that lists, creates and switches between the visuals in a folder (default `~/Visual Forge`). Runs in its own window and stops when that closes |
 | `visual-forge studio [dir]` | Starts the local server and opens the studio |
 | `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder |
 | `visual-forge propose --describe "<text>" \| --image <file> \| --sketch <file>` | Runs the `propose` task |
@@ -333,9 +341,16 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 | `visual-forge validate` | Runs gates 1 to 5 |
 | `visual-forge build` | Runs the whole pipeline |
 | `visual-forge test --desktop \| --service --workspace <id>` | Section 9 |
+| `visual-forge agent [id] [--sign-in subscription\|api-key] [--model <name>] [--check]` | Chooses the agent for the AI steps, or shows what is there |
 | `visual-forge doctor` | Checks Node, pbiviz tools, agent command, Desktop, Fabric sign-in, tenant setting |
 
 Fabric sign-in for the service path uses the Azure CLI's signed-in user by default, or a service principal from environment variables for publishing only. Embedding the report in the studio needs a user token.
+
+### Installing
+
+`npm run install-app` (Windows, no administrator rights) puts a copy of the app in `%LOCALAPPDATA%\Programs\Visual Forge`, links the `visual-forge` command through npm's global folder, and adds a Start menu app that runs `visual-forge app`. `npm run uninstall-app` takes all three away and keeps the visuals.
+
+It is an installer and not a plain `npm install -g`, because Node does not run TypeScript from inside `node_modules`. The copy carries its own Node, so changing the Node version does not break the Start menu app.
 
 ## 12. The workload path (after Monday)
 
@@ -420,7 +435,7 @@ Unknowns, each with a fallback. Results are from 2026-12-16, with Power BI Deskt
 | A user token from the Azure CLI can embed a report in the local studio | **Passed.** The studio also links to the report | Open the report in a new browser tab instead of embedding |
 | A semantic model with inline rows refreshes through the API without credentials | **Passed** in Desktop and in the service | Ship the dummy data as a calculated table |
 | `pbiviz package` build time with a shared dependency folder (target: under 30 seconds after the first build) | **Passed.** 5 to 9 seconds. The first build took about 20 to 25 | Accept slower builds; show progress |
-| Headless command lines for each agent preset | **Claude Code passed** for `propose` (text and image) and `custom-region`. **Codex not confirmed:** it starts and reads the task, but the model in the local Codex settings was refused for the account | Document the custom command form for that agent |
+| Headless command lines for each agent preset | **Claude Code passed** for `propose` (text and image) and `custom-region`. **Codex passed** for `propose` with `model` set (the model in the local Codex settings was refused for a ChatGPT account). **GitHub Copilot not confirmed:** it starts and is signed in, but the account's Copilot policy denies the CLI | Document the custom command form for that agent |
 | A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Not run | Use a build service for the workload |
 
 **The catch with selections.** Power BI ignores every selection from a visual that declares a `general.filter` property, and the brush needs that property. A categorical mapping would not change this. So the builder declares the property only when a chart has a filtering brush (or a custom region calls `applyRangeFilter`), and in those visuals the adapter sends clicks through the filter API too, as a tuple filter beside the range. Such a click filters other visuals where a selection would highlight them, and it is saved with the report, like a slicer.

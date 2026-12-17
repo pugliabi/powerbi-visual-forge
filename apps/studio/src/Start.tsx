@@ -29,7 +29,7 @@ export const TOOLS: { kind: SketchKind; label: string; icon: FluentIcon }[] = [
 export const paperStyle = (c: { width: number; height: number }) => ({ aspectRatio: `${c.width} / ${c.height}`, '--ratio': c.width / c.height }) as CSSProperties;
 const labelOf = (kind: SketchKind) => TOOLS.find(t => t.kind === kind)!.label.replace(/ \(.*/, '');
 
-export function Start({ project, log, busy, go, run }: Shared) {
+export function Start({ project, log, busy, go, run, openSettings }: Shared) {
   const [fields, setFields] = useState<Field[]>(project.spec.fields);
   const [shapes, setShapes] = useState<SketchShape[]>([]);
   const [tool, setTool] = useState<SketchKind | undefined>('line');
@@ -107,8 +107,9 @@ export function Start({ project, log, busy, go, run }: Shared) {
       <section className="panel ask-panel">
         <Title3 as="h1">Or describe it</Title3>
         <p className="hint">
-          {agentOff ? project.agent.hint : `${project.agent.name} answers with two or three layouts to pick from. ${shapes.length ? 'It sees your sketch too.' : ''}`}
+          {agentOff ? 'This needs a coding agent, such as Claude Code, Codex or GitHub Copilot.' : `${project.agent.name} answers with two or three layouts to pick from. ${shapes.length ? 'It sees your sketch too.' : ''}`}
         </p>
+        {agentOff && <Button className="start-self" onClick={openSettings}>Choose an agent</Button>}
         <Labelled label="In your words">
           <Textarea rows={5} resize="vertical" value={description} disabled={agentOff} onChange={(_, d) => setDescription(d.value)}
             placeholder="A line per region over time that I can drag across to filter the page, with the total in the corner" />

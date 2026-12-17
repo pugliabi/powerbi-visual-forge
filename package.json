@@ -12,6 +12,8 @@
   "scripts": {
     "visual-forge": "node apps/cli/src/main.ts",
     "studio": "node apps/cli/src/main.ts studio",
+    "install-app": "node scripts/install.ts",
+    "uninstall-app": "node scripts/install.ts --remove",
     "build:studio": "npm run build -w @visual-forge/studio",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",

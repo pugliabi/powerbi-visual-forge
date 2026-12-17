@@ -70,7 +70,7 @@ export function Refine({ project, log, busy, run, save }: Shared) {
       const r = await api.revise(instruction);
       if (!r.ok) throw new Error(r.error);
     });
-    if (ok) setInstruction('');
+    if (ok) setInstruction(now => (now === instruction ? '' : now)); // keep what was typed since
   };
 
   return (

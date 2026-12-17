@@ -2,7 +2,7 @@ import { exec } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { loadAgent, PRESETS } from '@visual-forge/agent-bridge';
+import { agentStatus, loadAgent } from '@visual-forge/agent-bridge';
 import { forgeHome } from '@visual-forge/builder';
 import { findDesktop } from '@visual-forge/test-publisher';
 
@@ -26,9 +26,8 @@ export async function doctor(readProject: (path: string) => Promise<string | und
   try {
     const agent = await loadAgent(readProject);
     if (!agent) {
-      const have: string[] = [];
-      for (const [id, p] of Object.entries(PRESETS)) if (await works(`${p.program} --version`)) have.push(id);
-      add('Agent', 'info', `None set up, so describe, upload and "ask for a change" are off. ${have.length ? `Found: ${have.join(', ')}. ` : ''}Add {"agent": {"preset": "${have[0] ?? 'claude-code'}"}} to forge.config.json in your home folder.`);
+      const have = (await agentStatus()).filter(a => a.version).map(a => a.id);
+      add('Agent', 'info', `None set up, so describe, upload and "ask for a change" are off. ${have.length ? `Found: ${have.join(', ')}. ` : ''}Choose one in the studio's Settings, or run: visual-forge agent ${have[0] ?? 'claude-code'}`);
     } else {
       const program = /^"[^"]+"|^\S+/.exec(agent.command.trim())![0];
       const version = await works(`${program} --version`);

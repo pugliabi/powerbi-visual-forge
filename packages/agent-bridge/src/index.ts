@@ -7,6 +7,7 @@ import { imageName, taskText } from './prompts.ts';
 import { runAgent } from './run.ts';
 
 export * from './config.ts';
+export * from './status.ts';
 
 /** The part of ProjectStore the bridge needs. */
 export interface TaskFiles {
@@ -63,7 +64,7 @@ export async function runTask(files: TaskFiles, agent: Agent, task: Task, option
     if (run.timedOut || run.code !== 0) {
       result.error = run.timedOut
         ? `${agent.name} did not finish within ${Math.round(agent.timeoutMs / 60_000)} minutes.`
-        : `The agent command failed (exit code ${run.code}).\n\nCommand: ${agent.command}\n\n${run.output.trim().slice(-3000)}${/API_KEY/.test(run.output) ? `\n\nAn API key in your environment may be overriding the agent's own sign-in. To hide it from the agent, add "unsetEnv": ["ANTHROPIC_API_KEY"] next to "preset" in forge.config.json.` : ''}`;
+        : `The agent command failed (exit code ${run.code}).\n\nCommand: ${agent.command}\n\n${run.output.trim().slice(-3000)}\n\nSettings lets you change the agent, its sign-in and its model, and check that it works.`;
       break;
     }
     problems = await collect(files, task, before, options, result);

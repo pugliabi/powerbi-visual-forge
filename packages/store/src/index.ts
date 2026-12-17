@@ -1,6 +1,6 @@
 /** Project storage. Nothing else reads or writes a project folder. */
 import { watch } from 'node:fs';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { LayoutSpec } from '@visual-forge/spec';
 
@@ -155,4 +155,18 @@ export class LocalFolderStore implements ProjectStore {
     this.queue = next.catch(() => {});
     return next;
   }
+}
+
+export interface ProjectEntry { folder: string; displayName: string; /** When the layout last changed, as an ISO date. */ changed: string }
+
+/** The projects directly inside a folder, newest first. Folders that are not projects are left out. */
+export async function listProjects(root: string): Promise<ProjectEntry[]> {
+  const folders = (await readdir(root, { withFileTypes: true }).catch(() => [])).filter(d => d.isDirectory());
+  const entries = await Promise.all(folders.map(async ({ name: folder }) => {
+    try {
+      const { displayName } = JSON.parse(await readFile(join(root, folder, 'forge.json'), 'utf8')) as { displayName?: string };
+      return { folder, displayName: displayName || folder, changed: (await stat(join(root, folder, SPEC))).mtime.toISOString() };
+    } catch { return undefined; }
+  }));
+  return entries.filter(e => e !== undefined).sort((a, b) => b.changed.localeCompare(a.changed));
 }

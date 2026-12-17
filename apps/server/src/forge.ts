@@ -10,6 +10,9 @@ import { generateTestProject, openInDesktop, PROJECT, publishTest, type FileMap,
 
 export const DEFAULT_FIELDS = 'Date:date,Value:number,Series:text?';
 
+/** A folder-safe version of a visual's name. */
+export const folderName = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'visual';
+
 export class Forge {
   readonly store: ProjectStore;
   readonly packager: Packager;
@@ -27,7 +30,7 @@ export class Forge {
     const store = new LocalFolderStore(dir);
     if (await store.readText('forge.json')) throw new Error(`${resolve(dir)} already holds a Visual Forge project.`);
     const displayName = (options.name ?? basename(resolve(dir))).trim();
-    const name = displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'visual';
+    const name = folderName(displayName);
     const fields = typeof options.fields === 'object' ? options.fields : parseFields(options.fields || DEFAULT_FIELDS);
     // The GUID is fixed for life. Power BI uses it to tell visuals apart.
     const forgeFile: ForgeFile = {
@@ -221,6 +224,6 @@ export class Forge {
 
 export interface ProposeInput { fields?: Field[]; description?: string; image?: { name: string; bytes: Uint8Array }; sketch?: Sketch }
 export type TestResult = { path: 'desktop'; project: string; note?: string } | { path: 'service'; published: Published };
-export const NO_AGENT = 'No agent is set up. Add forge.config.json to your home folder with {"agent": {"preset": "claude-code"}} or "codex".';
+export const NO_AGENT = 'No agent is set up. Choose one in Settings, or run: visual-forge agent claude-code (or codex, or copilot).';
 export const SLOT = '.forge/slot.pbiviz';
 

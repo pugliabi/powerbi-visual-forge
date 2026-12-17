@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { readdir, readFile } from 'node:fs/promises';
-import { basename, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { BuildError, doctor, Forge, startServer } from '@visual-forge/server';
+import { agentStatus, BuildError, checkAgent, doctor, folderName, Forge, homeSettings, saveSettings, startServer, toAgent, type SignIn } from '@visual-forge/server';
 
 const HELP = `Power BI Visual Forge
 
+  visual-forge app [folder]                  Open the studio on all your visuals. Default: "Visual Forge" in your home folder
   visual-forge studio [dir]                  Open the studio. Creates a project if the folder is empty or new
   visual-forge new <name> [--fields "Date:date,Value:number"]
                                              Create a project. Types: date, text, number. Add ? for optional
@@ -20,6 +23,8 @@ const HELP = `Power BI Visual Forge
   visual-forge test --desktop                Open a real report with the visual in Power BI Desktop
   visual-forge test --service --workspace <id>
                                              Publish that report to a Fabric workspace
+  visual-forge agent [claude-code|codex|copilot|none] [--sign-in subscription|api-key] [--model <name>] [--check]
+                                             Choose the agent for the AI steps, or show what is there
   visual-forge doctor                        Check what is installed and signed in
 
   --dir <folder>   Work on another project than the current folder
@@ -45,6 +50,7 @@ function parse() {
         describe: { type: 'string' }, image: { type: 'string' }, sketch: { type: 'string' },
         desktop: { type: 'boolean' }, service: { type: 'boolean' }, workspace: { type: 'string' },
         open: { type: 'boolean', default: true }, port: { type: 'string' },
+        'sign-in': { type: 'string' }, model: { type: 'string' }, check: { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -61,10 +67,26 @@ function need(value: string | undefined, what: string): string {
 const commands: Record<string, () => Promise<void>> = {
   async new() {
     const name = need(rest[0], 'Give the visual a name');
-    const dir = o.dir ?? (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'visual');
+    const dir = o.dir ?? (folderName(name));
     const forge = await Forge.create(dir, { name, fields: o.fields, author: o.author, email: o.email });
     const path = forge.store.localPath();
     done({ ok: true, dir: path, forge: await forge.info() }, `Created ${path}\nNext: visual-forge studio "${dir}"`);
+  },
+
+  /** What the Start menu runs. It has no console, so it ends with its window and shows a failed start in Notepad. */
+  async app() {
+    const library = resolve(rest[0] ?? o.dir ?? join(homedir(), 'Visual Forge'));
+    await mkdir(library, { recursive: true });
+    const { url } = await startServer(undefined, { port: Number(o.port ?? 0), log: say, library, onIdle: () => process.exit() }).catch(async e => {
+      if (o.open && process.platform === 'win32') {
+        const log = join(library, 'visual-forge-error.txt');
+        await writeFile(log, `Visual Forge could not start.\r\n\r\n${(e as Error).stack}\r\n`);
+        spawn('notepad.exe', [log], { detached: true, stdio: 'ignore' }).unref();
+      }
+      throw e;
+    });
+    done({ ok: true, url, library }, `Visual Forge: ${url}\nIt stops when you close the window.`);
+    if (o.open) openWindow(url);
   },
 
   async studio() {
@@ -141,6 +163,22 @@ const commands: Record<string, () => Promise<void>> = {
     if (o.open) openBrowser(published.webUrl);
   },
 
+  async agent() {
+    if (rest[0]) await saveSettings({ preset: rest[0], signIn: (o['sign-in'] ?? 'subscription') as SignIn, model: o.model });
+    const settings = await homeSettings();
+    const current = settings.preset ?? (settings.command ? 'your own command' : 'none');
+    if (o.check) {
+      say(`Checking ${current} with a small task`);
+      const problem = await checkAgent(toAgent(settings));
+      if (problem) throw new Error(problem);
+    }
+    const agents = await agentStatus();
+    const line = (a: typeof agents[number]) => `${a.id === current ? '*' : ' '} ${a.id}: ${!a.version ? 'not installed'
+      : `${a.signedIn === undefined ? `sign-in unknown` : a.signedIn ? `signed in to your ${a.account}${a.plan ? ` (${a.plan})` : ''}` : `not signed in. Run: ${a.login}`}${a.keySet ? `. ${a.key} is set too` : ''}`}`;
+    done({ ok: true, preset: current, signIn: settings.signIn ?? 'subscription', model: settings.model, agents },
+      `Using: ${current}${settings.preset && current !== 'none' ? ` with the ${settings.signIn ?? 'subscription'} sign-in${settings.model ? ` and ${settings.model}` : ''}` : ''}${o.check ? '. It works.' : ''}\n${agents.map(line).join('\n')}`);
+  },
+
   async doctor() {
     const forge = await open().catch(() => undefined);
     const checks = await doctor(forge && (p => forge.store.readText(p)));
@@ -149,6 +187,14 @@ const commands: Record<string, () => Promise<void>> = {
     if (checks.some(c => c.status === 'missing')) process.exitCode = 1;
   },
 };
+
+/** Edge can show a page as a window of its own. Elsewhere it is a normal tab. */
+function openWindow(url: string): void {
+  const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
+    .map(dir => dir && join(dir, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find(p => p && existsSync(p));
+  if (!edge) return openBrowser(url);
+  spawn(edge, [`--app=${url}`], { detached: true, stdio: 'ignore' }).on('error', () => openBrowser(url)).unref();
+}
 
 function openBrowser(url: string): void {
   const [program, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]

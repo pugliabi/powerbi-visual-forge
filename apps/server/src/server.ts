@@ -3,16 +3,18 @@ import { execFile } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, resolve, sep } from 'node:path';
+import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { agentStatus, checkAgent, homeSettings, openSignIn, saveSettings, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
 import { BuildError } from '@visual-forge/builder';
 import { previewPage, PREVIEW_CSP } from '@visual-forge/fake-host/bundle';
 import type { LayoutSpec } from '@visual-forge/spec';
 import { formatIssues } from '@visual-forge/spec/validate';
 import { findDesktop } from '@visual-forge/test-publisher';
+import { listProjects } from '@visual-forge/store';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { NO_AGENT, type Forge } from './forge.ts';
+import { folderName, Forge, NO_AGENT } from './forge.ts';
 
 const studioDir = fileURLToPath(new URL('../../studio/', import.meta.url));
 const TYPES: Record<string, string> = {
@@ -33,7 +35,19 @@ export type ServerEvent =
 
 export interface StudioServer { url: string; server: Server; close(): Promise<void> }
 
-export async function startServer(forge: Forge, options: { port?: number; log?: (line: string) => void } = {}): Promise<StudioServer> {
+export interface ServerOptions {
+  port?: number;
+  log?: (line: string) => void;
+  /** A folder of projects. With it, the studio has a home screen that lists, creates and switches between them. */
+  library?: string;
+  /** Called once every window has been closed for a while and no task is running. */
+  onIdle?: () => void;
+}
+
+export async function startServer(first: Forge | undefined, options: ServerOptions = {}): Promise<StudioServer> {
+  const { library } = options;
+  // Empty only on the home screen. handle() turns every project request away then.
+  let forge = first as Forge;
   const log = options.log ?? (() => {});
   await ensureStudio(log);
   const preview = await previewPage();
@@ -70,9 +84,49 @@ export async function startServer(forge: Forge, options: { port?: number; log?: 
       e => ({ name: undefined, hint: (e as Error).message }));
     return {
       forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(),
-      agent, sample: await rows(spec), regionScript: await forge.regionScript(), busy, desktop: !!findDesktop(),
+      agent, sample: await rows(spec), regionScript: await forge.regionScript(), library: !!library, busy, desktop: !!findDesktop(),
     };
   }
+
+  const home = async () => ({ open: !!forge, library, visuals: library ? await listProjects(library) : [] });
+  function show(next: Forge | undefined): void {
+    stopWatching();
+    forge = next as Forge;
+    if (next) stopWatching = watch(next);
+    send({ type: 'project' });
+  }
+  function inLibrary(folder: string): string {
+    if (!library) throw new HttpError(404, 'This studio was opened for one project.');
+    if (!folder || folder !== basename(folder) || folder.startsWith('.')) throw new HttpError(400, 'That is not a folder name.');
+    return join(library, folder);
+  }
+
+  const choice = (b: any): Pick<AgentSettings, 'preset' | 'signIn' | 'model'> => ({
+    preset: b.preset ? String(b.preset) : undefined, signIn: b.signIn === 'api-key' ? 'api-key' : 'subscription', model: String(b.model ?? '').trim() || undefined,
+  });
+
+  const homeRoutes: Record<string, (body: any) => Promise<unknown>> = {
+    'GET /api/home': home,
+    'POST /api/home': async () => { notBusy(); inLibrary('x'); show(undefined); return home(); },
+    'POST /api/open': async b => { notBusy(); show(await Forge.open(inLibrary(String(b.folder ?? '')))); return project(); },
+    'POST /api/new': async b => {
+      notBusy();
+      const name = String(b.name ?? '').trim();
+      if (!name) throw new HttpError(400, 'Give the visual a name.');
+      const folder = inLibrary(folderName(name));
+      if ((await listProjects(library!)).some(v => v.folder === basename(folder))) throw new HttpError(409, `There is already a visual in ${folder}. Pick another name.`);
+      show(await Forge.create(folder, { name }));
+      return project();
+    },
+    // Settings work with no visual open too.
+    'GET /api/agents': async () => {
+      const { preset, signIn, model, command } = await homeSettings();
+      return { preset, signIn: signIn ?? 'subscription', model, command, agents: await agentStatus(), overridden: !!(await forge?.store.readText('forge.config.json')) };
+    },
+    'PUT /api/agent': async b => { await saveSettings(choice(b)); send({ type: 'project' }); },
+    'POST /api/agent/check': async b => ({ problem: await checkAgent(toAgent({ ...(await homeSettings()), ...choice(b) })) }),
+    'POST /api/agent/sign-in': async b => openSignIn(String(b.preset)),
+  };
 
   const routes: Record<string, (body: any) => Promise<unknown>> = {
     'GET /api/project': project,
@@ -110,6 +164,9 @@ export async function startServer(forge: Forge, options: { port?: number; log?: 
       res.writeHead(200, { 'content-type': TYPES['.html'], 'content-security-policy': PREVIEW_CSP, 'cache-control': 'no-store' }).end(preview);
       return;
     }
+    const homeRoute = homeRoutes[`${req.method} ${path}`];
+    if (homeRoute) return json(res, 200, (await homeRoute(req.method === 'GET' ? undefined : await body(req))) ?? {});
+    if (!forge && path.startsWith('/api/')) throw new HttpError(409, 'Open a visual first.');
     if (path === '/api/download' && req.method === 'GET') {
       const { name } = await forge.info();
       const file = await forge.store.readBytes(`dist/${name}.pbiviz`);
@@ -127,18 +184,19 @@ export async function startServer(forge: Forge, options: { port?: number; log?: 
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-frame-options': 'DENY' }).end(content);
   }
 
+  let visited = false;
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
     if (!isLocal(req) || req.url !== '/events') { socket.destroy(); return; }
-    wss.handleUpgrade(req, socket, head, ws => { sockets.add(ws); ws.on('close', () => sockets.delete(ws)); });
+    wss.handleUpgrade(req, socket, head, ws => { sockets.add(ws); visited = true; ws.on('close', () => sockets.delete(ws)); });
   });
 
   // Someone edited spec.json by hand, or an agent did it from a chat.
-  const stopWatching = forge.store.watchSpec(text => {
-    if (busy) return;
+  const watch = (target: Forge) => target.store.watchSpec(text => {
+    if (busy || forge !== target) return;
     void (async () => {
       try {
-        const issues = await forge.save(JSON.parse(text) as LayoutSpec);
+        const issues = await target.save(JSON.parse(text) as LayoutSpec);
         if (issues.length) throw new Error(formatIssues(issues));
         send({ type: 'project' });
       } catch (e) {
@@ -146,12 +204,21 @@ export async function startServer(forge: Forge, options: { port?: number; log?: 
       }
     })();
   });
+  let stopWatching = forge ? watch(forge) : () => {};
+
+  // A page that reloads is back within seconds. A browser that never opened gets two minutes.
+  let idleSince = Date.now();
+  const idleTimer = options.onIdle && setInterval(() => {
+    if (sockets.size || busy) idleSince = Date.now();
+    else if (Date.now() - idleSince > (visited ? 10_000 : 120_000)) { clearInterval(idleTimer); options.onIdle!(); }
+  }, 2000);
 
   await new Promise<void>((ok, fail) => { server.once('error', fail); server.listen(options.port ?? 0, '127.0.0.1', ok); });
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
     server,
     async close() {
+      clearInterval(idleTimer);
       stopWatching();
       for (const s of sockets) s.terminate();
       server.closeAllConnections();
@@ -188,7 +255,7 @@ async function body(req: IncomingMessage): Promise<any> {
 }
 
 /** Builds the studio front end the first time, and again when its source is newer. */
-async function ensureStudio(log: (line: string) => void): Promise<void> {
+export async function ensureStudio(log: (line: string) => void): Promise<void> {
   const newest = async (dir: string) => {
     const files = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
     return Math.max(0, ...(await Promise.all(files.filter(f => f.isFile()).map(async f => (await stat(join(f.parentPath, f.name))).mtimeMs))));

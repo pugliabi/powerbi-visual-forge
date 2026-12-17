@@ -103,3 +103,14 @@ input[type=color] { width: 36px; height: 30px; padding: 2px; border: 1px solid v
   .refine { grid-template-columns: minmax(0, 1fr); height: auto; }
   .canvas-side { height: 78vh; }
 }
+
+/* Home */
+.home { width: 100%; max-width: 720px; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 20px; overflow: auto; }
+.home-title { display: flex; align-items: center; gap: 12px; }
+.visuals { list-style: none; margin: 0 -17px; padding: 0; }
+.visuals button { width: 100%; justify-content: space-between; font-weight: 400; }
+.start-self { align-self: flex-start; }
+
+/* Settings */
+.settings-form { display: flex; flex-direction: column; gap: 16px; }
+.agent-choice { display: flex; flex-direction: column; }

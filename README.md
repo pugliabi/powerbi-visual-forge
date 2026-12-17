@@ -8,34 +8,42 @@ It uses the coding agent you already have for the AI steps and stores no model k
 
 ## Start
 
-You need Node 22.18 or newer.
+You need Windows and Node 22.18 or newer. In this folder, run:
 
 ```
-npm install
-npm link --workspace apps/cli
+npm run install-app
+```
+
+Then open **Visual Forge** from the Start menu. It lists your visuals, which live in `Visual Forge` in your home folder, and stops when you close its window.
+
+The installer also adds the `visual-forge` command, which works in any folder:
+
+```
 visual-forge doctor
 visual-forge studio my-visual
 ```
 
-`npm link` puts `visual-forge` on your path. Without it, run `node apps/cli/src/main.ts` instead.
+It copies the app to `%LOCALAPPDATA%\Programs\Visual Forge`, so you can move or delete this folder afterwards. Run it again to update. `npm run uninstall-app` removes everything but your visuals.
 
 The first build installs Microsoft's visual tools into `~/.visual-forge`. After that a build takes under ten seconds.
 
 ## Turn on the AI steps
 
-Put `forge.config.json` in your home folder:
+Open **Settings** (the gear), pick Claude Code, Codex or GitHub Copilot, and press **Check it works**. Or from the command line:
 
-```json
-{ "agent": { "preset": "claude-code" } }
+```
+visual-forge agent claude-code --check
+visual-forge agent codex --model gpt-5.6-terra
+visual-forge agent                                # what is installed and signed in
 ```
 
-Use `codex` for Codex, or any other agent through its own command:
+It uses the subscription or account the agent is signed in to. An API key on your computer, such as `ANTHROPIC_API_KEY`, is hidden from the agent unless you choose it with `--sign-in api-key`.
+
+The choice is saved in `forge.config.json` in your home folder. Any other agent works there through its own command:
 
 ```json
 { "agent": { "command": "my-agent run --prompt {prompt}" } }
 ```
-
-If `ANTHROPIC_API_KEY` is set on your computer, Claude Code uses it in place of your normal sign-in. To prevent that here, add `"unsetEnv": ["ANTHROPIC_API_KEY"]` next to `"preset"`.
 
 ## Commands
 
@@ -72,6 +80,8 @@ To use your own sample data, save it as `data/sample.csv` in the project folder,
 - Region code written by an agent is linted and runs in a sandboxed frame with no network. The lint catches mistakes, not a determined attacker, so read the code before you share a visual that has some.
 
 ## Work on it
+
+Run `npm install` once. `node apps/cli/src/main.ts` is `visual-forge` without installing it.
 
 ```
 npm run typecheck

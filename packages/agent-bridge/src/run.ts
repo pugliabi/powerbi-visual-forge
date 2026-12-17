@@ -3,10 +3,16 @@ import type { Agent } from './config.ts';
 
 export interface RunResult { code: number | null; output: string; timedOut: boolean }
 
+/** Our environment minus some names. Windows does not mind their case. */
+export function envWithout(names: string[]): NodeJS.ProcessEnv {
+  const hidden = new Set(names.map(n => n.toUpperCase()));
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !hidden.has(name.toUpperCase())));
+}
+
 /** Runs the agent's command line in the project folder. `prompt` must be one line of plain words and paths. */
 export function runAgent({ command, timeoutMs, unsetEnv }: Agent, prompt: string, cwd: string, log: (line: string) => void): Promise<RunResult> {
   if (!/^[\w ./:,-]+$/.test(prompt)) throw new Error('The agent prompt may only hold plain words and paths.');
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !unsetEnv.includes(name)));
+  const env = envWithout(unsetEnv);
   return new Promise(resolve => {
     // Agent tools are .cmd files on Windows, so this goes through the shell. The command is the user's own setting.
     const child = spawn(command.replaceAll('{prompt}', `"${prompt}"`), { cwd, env, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });

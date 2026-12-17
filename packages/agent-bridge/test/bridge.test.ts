@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validateAll } from '@visual-forge/builder';
 import { LocalFolderStore } from '@visual-forge/store';
-import { loadAgent, runTask, toAgent, type Task } from '../src/index.ts';
+import { checkAgent, homeSettings, loadAgent, runTask, saveSettings, toAgent, type Task } from '../src/index.ts';
 import { example } from '../../../tests/examples.ts';
 
 const agent = toAgent({ command: `"${process.execPath}" "${fileURLToPath(new URL('./fake-agent.mjs', import.meta.url))}" {prompt}` });
@@ -93,5 +93,45 @@ describe('loadAgent', () => {
     expect((await loadAgent(async () => '{"agent":{"preset":"claude-code"}}', dir))!.name).toBe('Claude Code');
     await expect(loadAgent(async () => '{"agent":{"preset":"x"}}', dir)).rejects.toThrow(/Unknown agent preset/);
     await expect(loadAgent(async () => '{"agent":{"command":"foo"}}', dir)).rejects.toThrow(/\{prompt\}/);
+  });
+});
+
+describe('settings', () => {
+  const none = async () => undefined;
+  it('hides keys from the agent unless you choose them', () => {
+    expect(toAgent({ preset: 'claude-code' }).unsetEnv).toContain('ANTHROPIC_API_KEY');
+    expect(toAgent({ preset: 'claude-code', signIn: 'api-key', unsetEnv: ['X'] }).unsetEnv).toEqual(['X']);
+    expect(toAgent({ preset: 'copilot' }).unsetEnv).toContain('GH_TOKEN');
+  });
+  it('really keeps a hidden key from the command, whatever its case', async () => {
+    process.env.VF_TEST_KEY = 'secret';
+    const script = join(dir, 'a.cjs');
+    await store.write('a.cjs', "require('fs').writeFileSync('ready.txt', process.env.VF_TEST_KEY ? 'leaked' : 'ready')");
+    const command = `"${process.execPath}" "${script}" {prompt}`;
+    try {
+      expect(await checkAgent(toAgent({ command, unsetEnv: [process.platform === 'win32' ? 'vf_test_key' : 'VF_TEST_KEY'] }))).toBeUndefined();
+      expect(await checkAgent(toAgent({ command }))).toMatch(/did not do a small test task/);
+    } finally { delete process.env.VF_TEST_KEY; }
+  });
+  it('puts the model in the command and refuses anything a shell could read', () => {
+    expect(toAgent({ preset: 'codex', model: 'gpt-5.6-terra' }).command).toMatch(/ --model gpt-5\.6-terra$/);
+    for (const model of ['a b', 'a&b', '$(x)', '"']) expect(() => toAgent({ preset: 'codex', model })).toThrow(/model name/);
+  });
+  it('saves a choice, keeps the rest of the file, and can go back to your own command', async () => {
+    await store.write('forge.config.json', '{"other":1,"agent":{"command":"mine {prompt}","timeoutMinutes":3}}');
+    await saveSettings({ preset: 'copilot', signIn: 'api-key' }, dir);
+    expect(JSON.parse((await store.readText('forge.config.json'))!)).toEqual({ other: 1, agent: { command: 'mine {prompt}', timeoutMinutes: 3, preset: 'copilot', signIn: 'api-key' } });
+    expect((await loadAgent(none, dir))!.name).toBe('GitHub Copilot');
+    await saveSettings({ preset: 'none' }, dir);
+    expect(await loadAgent(none, dir)).toBeUndefined();
+    await saveSettings({ preset: undefined }, dir);
+    expect((await loadAgent(none, dir))!.command).toBe('mine {prompt}');
+    await expect(saveSettings({ preset: 'nope' }, dir)).rejects.toThrow(/Unknown agent preset/);
+    expect((await homeSettings(dir)).preset).toBeUndefined();
+  });
+  it('does not overwrite a settings file it cannot read', async () => {
+    await store.write('forge.config.json', '{ broken');
+    await expect(saveSettings({ preset: 'codex' }, dir)).rejects.toThrow(/not valid JSON/);
+    expect(await store.readText('forge.config.json')).toBe('{ broken');
   });
 });

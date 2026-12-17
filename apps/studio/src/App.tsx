@@ -1,13 +1,15 @@
 import {
   Button, createDarkTheme, createLightTheme, FluentProvider, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Tooltip, type BrandVariants,
 } from '@fluentui/react-components';
-import { ArrowRedoRegular, ArrowUndoRegular, DismissRegular } from '@fluentui/react-icons';
+import { ArrowRedoRegular, ArrowUndoRegular, DismissRegular, HomeRegular, SettingsRegular } from '@fluentui/react-icons';
 import type { LayoutSpec } from '@visual-forge/spec';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, listen, type Project } from './api.ts';
+import { api, listen, type Home as HomeData, type Project } from './api.ts';
 import { Build } from './Build.tsx';
 import { Candidates } from './Candidates.tsx';
+import { Home } from './Home.tsx';
 import { Refine } from './Refine.tsx';
+import { Settings } from './Settings.tsx';
 import { Start } from './Start.tsx';
 
 // Fabric's green, so the studio looks at home if it becomes a workload.
@@ -28,24 +30,40 @@ export interface Shared {
   go(screen: Screen): void;
   run(work: () => Promise<Project | void>): Promise<boolean>;
   save(spec: LayoutSpec): Promise<boolean>;
+  openSettings(): void;
 }
 
 export function App() {
   const prefersDark = useMedia('(prefers-color-scheme: dark)');
   const [project, setProject] = useState<Project>();
+  const [home, setHome] = useState<HomeData>();
   const [screen, setScreen] = useState<Screen>();
   const [error, setError] = useState<string>();
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
+  const openSettings = useCallback(() => setSettings(true), []);
   const saving = useRef(Promise.resolve());
 
   const show = useCallback((p: Project) => {
+    setHome(undefined);
     setProject(p);
     setBusy(p.busy);
     // A new project opens on Start. One with work in it opens where the work is.
     setScreen(s => s ?? (p.history.versions > 1 ? 'refine' : 'start'));
   }, []);
-  const reload = useCallback(() => api.project().then(show, e => setError((e as Error).message)), [show]);
+  const showHome = useCallback((h: HomeData) => { setProject(undefined); setScreen(undefined); setLog([]); setHome(h); }, []);
+  const latest = useRef(0);
+  /** Events can come faster than answers. Only the newest answer counts, or an old one could bring back a finished task. */
+  const reload = useCallback(async () => {
+    const turn = ++latest.current;
+    try {
+      const h = await api.home();
+      const p = h.open ? await api.project() : undefined;
+      if (turn !== latest.current) return;
+      if (p) show(p); else showHome(h);
+    } catch (e) { if (turn === latest.current) setError((e as Error).message); }
+  }, [show, showHome]);
 
   useEffect(() => { void reload(); }, [reload]);
   useEffect(() => listen(e => {
@@ -84,17 +102,24 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save }, [project, log, busy, run, save]);
-  useEffect(() => { if (project) document.title = `${project.forge.displayName} - Visual Forge`; }, [project]);
+  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings }, [project, log, busy, run, save, openSettings]);
+  useEffect(() => { document.title = project ? `${project.forge.displayName} - Visual Forge` : 'Visual Forge'; }, [project]);
 
   return (
     <FluentProvider theme={prefersDark ? dark : light} className="app">
-      {!shared || !screen ? (
+      {settings && <Settings onClose={() => setSettings(false)} />}
+      {home ? (
+        <Home home={home} error={error} run={run} openSettings={openSettings} />
+      ) : !shared || !screen ? (
         <div className="center">{error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : <Spinner label="Opening the project" />}</div>
       ) : (
         <>
           <header className="top">
-            <img src="/icon.svg" alt="" width={24} height={24} />
+            {shared.project.library ? (
+              <Tooltip content="All visuals" relationship="label">
+                <Button appearance="subtle" icon={<HomeRegular />} disabled={!!busy} onClick={() => run(async () => { await saving.current; showHome(await api.goHome()); })} />
+              </Tooltip>
+            ) : <img src="/icon.svg" alt="" width={24} height={24} />}
             <strong className="name" title={shared.project.forge.displayName}>{shared.project.forge.displayName}</strong>
             <TabList selectedValue={screen} onTabSelect={(_, d) => setScreen(d.value as Screen)}>
               <Tab value="start">Start</Tab>
@@ -109,6 +134,9 @@ export function App() {
             <Tooltip content="Redo (Ctrl+Y)" relationship="label">
               <Button appearance="subtle" icon={<ArrowRedoRegular />} disabled={!shared.project.history.canRedo || !!busy} onClick={redo} />
             </Tooltip>
+            <Tooltip content="Settings" relationship="label">
+              <Button appearance="subtle" icon={<SettingsRegular />} onClick={openSettings} />
+            </Tooltip>
           </header>
           {error && (
             <MessageBar intent="error" layout="multiline" className="banner">
@@ -116,7 +144,7 @@ export function App() {
               <MessageBarActions containerAction={<Button appearance="transparent" aria-label="Dismiss" icon={<DismissRegular />} onClick={() => setError(undefined)} />} />
             </MessageBar>
           )}
-          <main className="screen">
+          <main className="screen" key={shared.project.forge.guid}>
             {/* Start keeps its sketch while you look at other screens. */}
             <div className="keep" hidden={screen !== 'start'}><Start {...shared} /></div>
             {screen === 'candidates' && <Candidates {...shared} />}
