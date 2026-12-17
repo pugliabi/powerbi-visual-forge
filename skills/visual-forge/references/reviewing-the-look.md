@@ -11,7 +11,7 @@ First name the chart. If `charts/` has a guide for it, read its "Standards" and 
 
 1. **It did not draw.** A caption says so, or a view is empty.
 2. **Something cannot be read.** Cut-off or overlapping text, labels on top of marks, text under about 9 pixels in the first view, weak contrast.
-3. **Something misleads.** Bars that do not start at zero, two things in one colour that are not the same, a title that says something else than the chart shows.
+3. **Something misleads.** Bars that do not start at zero, two things in one color that are not the same, a title that says something else than the chart shows.
 4. **The main thing is not the first thing you see.** It is small, squeezed or competes with something.
 5. **Space.** Large empty areas, edges that nearly line up, uneven gaps.
 6. **The same thing twice.** A legend next to direct labels, an axis title that repeats the title.
@@ -19,8 +19,8 @@ First name the chart. If `charts/` has a guide for it, read its "Standards" and 
 ## What each view can tell you
 
 - **Half size** is a stress test. Report it only when the main point is lost there. Fewer labels and tighter spacing are normal.
-- **Dark report** shows colours that were fixed instead of taken from the theme.
-- **High contrast** gives every series the same colour. That is how Power BI works and not a fault. Report it only when a mark disappears into another, such as a target line inside a bar.
+- **Dark report** shows colors that were fixed instead of taken from the theme.
+- **High contrast** gives every series the same color. That is how Power BI works and not a fault. Report it only when a mark disappears into another, such as a target line inside a bar.
 
 ## What to report
 

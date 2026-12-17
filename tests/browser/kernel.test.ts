@@ -69,6 +69,29 @@ describe('kernel in a browser with eval blocked', () => {
     expect(sides.every(Boolean)).toBe(true);
   });
 
+  it.each([['variance', ['amount', 'diff', 'pct']]])('puts the same name on the same row in every panel of %s', async (name, panels) => {
+    await draw(recipe(name));
+    const orders = await page.evaluate(ids => ids.map(id => {
+      const marks = [...document.querySelectorAll(`[data-vf-region=${id}] .mark-rect.role-mark path, [data-vf-region=${id}] .mark-symbol.role-mark path`)] as any[];
+      return [...new Set(marks.map(m => [m.getBoundingClientRect().y + m.getBoundingClientRect().height / 2, m.__data__.datum.product] as [number, string]).sort((a, b) => a[0] - b[0]).map(m => m[1]))];
+    }), panels);
+    expect(orders[0]).toHaveLength(6);
+    for (const o of orders) expect(o).toEqual(orders[0]);
+  });
+
+  it.each([{ field: 'sales', op: 'sum', order: 'descending' }, '-x'])('keeps the order %j when a layer filters, which Vega-Lite would drop', async sort => {
+    const spec = structuredClone(recipe('lollipop')) as any;
+    delete spec.regions[1].chart;
+    spec.regions[1].vegaLite = {
+      encoding: { y: { field: 'product', type: 'nominal', sort }, x: { field: 'sales', type: 'quantitative' } },
+      layer: [{ mark: 'bar' }, { transform: [{ filter: 'datum.sales > 300' }], mark: 'text', encoding: { text: { field: 'product' } } }],
+    };
+    await draw(spec);
+    const widths = await page.locator('[data-vf-region=main] .mark-rect.role-mark path').evaluateAll(bars => bars.map(b => b.getBoundingClientRect()).sort((a, b) => a.y - b.y).map(r => r.width));
+    expect(widths).toHaveLength(6);
+    expect(widths).toEqual([...widths].sort((a, b) => b - a));
+  });
+
   it('dims the rest when a summed mark is picked', async () => {
     await draw(recipe('dumbbell'), { selected: [0] });
     const lit = await page.locator('[data-vf-region=main] .mark-symbol.role-mark path').evaluateAll(ps => ps.map(p => Number((p as any).__data__.opacity)));

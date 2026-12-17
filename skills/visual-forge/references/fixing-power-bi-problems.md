@@ -25,7 +25,7 @@ The build checks in this order and stops at the first failure.
 | `Power BI Desktop was not found` | Install it, or test in a workspace instead |
 | `The test project is open in Power BI Desktop` | Close that Desktop window and test again |
 | Desktop is slow or does not finish opening | It needs a lot of memory. Close other Desktop windows and try again |
-| The visual is blocked or blank | Custom visuals from files may be turned off by the organisation. See the tenant setting below |
+| The visual is blocked or blank | Custom visuals from files may be turned off by the organization. See the tenant setting below |
 
 ## In a workspace
 

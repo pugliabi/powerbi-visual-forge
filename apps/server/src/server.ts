@@ -78,13 +78,18 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
     return { ...sample, rows: sample.rows.map(r => spec.fields.map(f => r[f.id] ?? null)) };
   }
 
+  async function moves(): Promise<number> {
+    const { moved, added } = await forge.moves();
+    return moved.length + added.length;
+  }
+
   async function project() {
     const spec = await forge.spec();
     const agent = await forge.agent().then(
       a => ({ name: a?.name, hint: a ? undefined : NO_AGENT }),
       e => ({ name: undefined, hint: (e as Error).message }));
     return {
-      forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(), chat: await forge.chat(),
+      forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(), chat: await forge.chat(), moves: await moves(),
       agent, sample: await rows(spec), regionScript: await forge.regionScript(), draft: await forge.draft(), note, library: !!library, busy, desktop: !!findDesktop(),
     };
   }
@@ -163,6 +168,8 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
       message: String(b.message ?? ''), step: STEPS.find(s => s === b.step) ?? 'refine', regionId: b.regionId && String(b.regionId), error: b.error && String(b.error),
       fields: b.fields, sketch: b.sketch, image: b.image && { name: String(b.image.name), bytes: new Uint8Array(Buffer.from(b.image.data, 'base64')) },
     }, l)),
+    'POST /api/refine-moves': () => task('ask', l => forge.refineMoves(l)),
+    'POST /api/questions': () => task('ask', l => forge.questions(l)),
     'POST /api/review': () => task('ask', l => forge.review(l)),
     'POST /api/chat/clear': change(() => forge.clearChat()),
     'POST /api/build': () => task('build', l => forge.build(l)),

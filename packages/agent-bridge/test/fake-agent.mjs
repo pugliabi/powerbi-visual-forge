@@ -31,6 +31,18 @@ switch (mode) {
   case 'answer': reply({ text: `You said: ${readFileSync(`${task}/message.txt`, 'utf8')}`, next: 'build' }); break;
   case 'question': reply({ text: 'Should dragging filter the page?', choices: ['Yes, the page', 'Only highlight'] }); break;
   case 'change': { const s = JSON.parse(readFileSync('spec.json', 'utf8')); s.name = 'Changed by ask'; put('spec.json', s); reply({ text: 'I renamed it.', next: 'test' }); break; }
+  case 'questions': reply({ text: 'Three things decide this.', questions: [{ question: 'What comes first?', choices: ['The total', 'The trend'] }, { question: 'Who reads it?', choices: ['Managers', 'Analysts'] }, { question: 'Which colour?', choices: ['Blue', 'Grey'] }] }); break;
+  // Finishes the layout around what was moved, or undoes it the first time.
+  case 'finish': case 'move-back': {
+    const s = JSON.parse(readFileSync('spec.json', 'utf8'));
+    const id = /region `([^`]+)`/.exec(readFileSync(`${task}/moves.md`, 'utf8'))[1];
+    const [x, y, w, h] = / to x (\S+), y (\S+), w (\S+), h ([\d.]+)\./.exec(readFileSync(`${task}/moves.md`, 'utf8')).slice(1).map(Number);
+    for (const r of s.regions) {
+      if (r.id !== id || (mode === 'move-back' && !retry)) r.box = { x: 0, y: 0, w: 0.1, h: 0.1 };
+      else if (retry) r.box = { x, y, w, h };
+    }
+    put('spec.json', s); reply({ text: 'I lined it up.' }); break;
+  }
   case 'both': put('spec.json', { ...one, name: 'Both', rationale: undefined }); propose(one, one); break;
   case 'propose-custom': mkdirSync('regions', { recursive: true }); put('regions/dial.ts', 'export function render(el: HTMLElement) { el.textContent = "dial"; }');
     propose({ ...one, regions: [...one.regions.slice(0, 2), { id: 'main', type: 'custom', box: one.regions[2].box, module: 'regions/dial.ts', fields: one.fields.map(f => f.id) }] }, one); break;

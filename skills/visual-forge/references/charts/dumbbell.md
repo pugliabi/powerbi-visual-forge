@@ -20,10 +20,10 @@ names: dumbbell, barbell, dna chart, gap chart, connected dot plot, cleveland do
 
 ## Standards
 
-- **Say which dot is which**, right under the title. Mixing up the ends is the usual mistake here. Make the earlier or reference value hollow or grey, and the current one solid.
+- **Say which dot is which**, right under the title. Mixing up the ends is the usual mistake here. Make the earlier or reference value hollow or gray, and the current one solid.
 - **Both values on one axis**, in one unit. It may start above zero, because position carries the value and not length.
 - **Sort** by the gap when the gap is the story, or by the current value for a ranking.
-- The joining line is thin and grey. It is not data on its own.
+- The joining line is thin and gray. It is not data on its own.
 - Keep the axis, with few ticks. Two labels per row is clutter past eight rows.
 
 ## Spec
@@ -46,7 +46,7 @@ names: dumbbell, barbell, dna chart, gap chart, connected dot plot, cleveland do
           { "aggregate": [{ "op": "sum", "field": "actual", "as": "actual" }, { "op": "sum", "field": "previous", "as": "previous" }], "groupby": ["product"] },
           { "calculate": "datum.actual - datum.previous", "as": "gap" }
         ],
-        "encoding": { "y": { "field": "product", "type": "nominal", "title": null, "sort": { "field": "gap", "op": "sum", "order": "descending" }, "axis": { "ticks": false, "domain": false } } },
+        "encoding": { "y": { "field": "product", "type": "nominal", "title": null, "sort": { "field": "gap", "op": "max", "order": "descending" }, "axis": { "ticks": false, "domain": false } } },
         "layer": [
           { "mark": { "type": "rule", "strokeWidth": 3, "color": { "expr": "vfMuted" } }, "encoding": { "x": { "field": "previous", "type": "quantitative" }, "x2": { "field": "actual" } } },
           { "mark": { "type": "point", "filled": true, "size": 130, "fill": { "expr": "vfBackground" }, "stroke": { "expr": "vfForeground" }, "strokeWidth": 1.5 }, "encoding": { "x": { "field": "previous", "type": "quantitative", "title": null, "scale": { "zero": false, "padding": 16 }, "axis": { "tickCount": 5 } } } },
@@ -57,7 +57,7 @@ names: dumbbell, barbell, dna chart, gap chart, connected dot plot, cleveland do
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

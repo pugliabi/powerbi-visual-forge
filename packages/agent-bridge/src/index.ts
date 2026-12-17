@@ -3,11 +3,11 @@ import { readdir, readFile } from 'node:fs/promises';
 import type { Field, Issue, LayoutSpec, Sketch } from '@visual-forge/spec';
 import { formatIssues } from '@visual-forge/spec/validate';
 import type { Agent } from './config.ts';
-import { askText, imageName, readReply, REPLY, reviewText, type AskTask, type Guide, type Reply, type ReviewTask } from './ask.ts';
+import { askText, imageName, movedBack, movesText, questionsText, readReply, REPLY, reviewText, type AskTask, type Guide, type QuestionsTask, type Reply, type ReviewTask } from './ask.ts';
 import { taskText } from './prompts.ts';
 import { runAgent } from './run.ts';
 
-export { STEPS, type AskTask, type Reply, type ReviewTask, type Step, type Turn } from './ask.ts';
+export { STEPS, type AskTask, type Move, type Question, type Reply, type ReviewTask, type Step, type Turn } from './ask.ts';
 export * from './config.ts';
 export * from './status.ts';
 
@@ -25,6 +25,7 @@ export type Task =
   | { kind: 'revise'; instruction: string }
   | { kind: 'custom-region'; regionId: string; instruction: string; module: string }
   | AskTask
+  | QuestionsTask
   | ReviewTask;
 
 export interface Candidate { path: string; spec: LayoutSpec }
@@ -92,7 +93,7 @@ export async function runTask(files: TaskFiles, agent: Agent, task: Task, option
   if (task.kind === 'ask') {
     // Proposals stay on screen until there are new ones. A module nothing uses would only confuse a later build.
     if (!result.candidates.length) await putBack(files, before, p => p.startsWith('candidates/'));
-const now = result.spec ?? (JSON.parse(before.get('spec.json') ?? '{"regions":[]}') as LayoutSpec);
+    const now = result.spec ?? (JSON.parse(before.get('spec.json') ?? '{"regions":[]}') as LayoutSpec);
     const used = new Set([now, ...result.candidates.map(c => c.spec)].flatMap(s => s.regions.map(r => (r.type === 'custom' ? r.module : ''))));
     for (const path of await files.list('regions')) if (!before.has(path) && !used.has(path)) await files.remove(path);
   }
@@ -102,13 +103,20 @@ const now = result.spec ?? (JSON.parse(before.get('spec.json') ?? '{"regions":[]
 
 const CANDIDATE = /^candidates\/[^/]+\.spec\.json$/;
 const outputs = (task: Task): RegExp[] =>
-  task.kind === 'review' ? [/^forge-reply\.json$/] : task.kind === 'ask' ? [CANDIDATE, /^forge-reply\.json$/, /^spec\.json$/, /^regions\/[\w-]+\.ts$/] : task.kind === 'propose' ? [CANDIDATE] : task.kind === 'revise' ? [/^spec\.json$/] : [/^spec\.json$/, new RegExp(`^${task.module.replace(/[.]/g, '\\.')}$`)];
+  task.kind === 'review' || task.kind === 'questions' ? [/^forge-reply\.json$/] : task.kind === 'ask' ? [CANDIDATE, /^forge-reply\.json$/, /^spec\.json$/, /^regions\/[\w-]+\.ts$/] : task.kind === 'propose' ? [CANDIDATE] : task.kind === 'revise' ? [/^spec\.json$/] : [/^spec\.json$/, new RegExp(`^${task.module.replace(/[.]/g, '\\.')}$`)];
 
 async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<void> {
   if (task.kind === 'review') {
     const guides = await copyGuides(files, dir);
     await files.write(`${dir}/task.md`, reviewText(dir, guides.filter(g => g.names).map(g => g.file.slice('charts/'.length))));
     await files.write(`${dir}/picture.png`, task.picture);
+    return;
+  }
+  if (task.kind === 'questions') {
+    const guides = await copyGuides(files, dir);
+    await files.write(`${dir}/task.md`, questionsText(task, dir, guides.filter(g => g.names).map(g => g.file.slice('charts/'.length))));
+    if (task.look) await files.write(`${dir}/look.png`, task.look);
+    if (task.moves.length) await files.write(`${dir}/moves.md`, movesText(task.moves));
     return;
   }
   if (task.kind !== 'ask') await files.write(`${dir}/task.md`, taskText(task, dir));
@@ -122,6 +130,8 @@ async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<voi
     await files.write(`${dir}/message.txt`, task.message);
     if (task.turns.length) await files.write(`${dir}/conversation.md`, task.turns.map(t => `## ${t.role === 'user' ? 'User' : 'You'}\n\n${t.text}\n`).join('\n'));
     if (task.error) await files.write(`${dir}/error.txt`, task.error);
+    if (task.look) await files.write(`${dir}/look.png`, task.look);
+    if (task.moves) await files.write(`${dir}/moves.md`, movesText(task.moves));
     if (task.issues.length) await files.write(`${dir}/issues.txt`, formatIssues(task.issues));
     if (task.image) await files.write(`${dir}/${imageName(task.image.name)}`, task.image.bytes);
     if (task.sketch) await files.write(`${dir}/sketch.json`, JSON.stringify(task.sketch, null, 2));
@@ -181,7 +191,7 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
   };
   if (task.kind === 'propose') return proposals(task.fields);
 
-  if (task.kind === 'review') {
+  if (task.kind === 'review' || task.kind === 'questions') {
     const answer = readReply(await files.readText(REPLY));
     await files.remove(REPLY);
     if ('problem' in answer) return answer.problem;
@@ -218,6 +228,8 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
     const region = spec!.regions.find(r => r.id === task.regionId);
     if (region?.type !== 'custom' || region.module !== task.module) return `spec.json: region "${task.regionId}" must have type "custom" and module "${task.module}".`;
   }
+  const back = task.kind === 'ask' && task.moves && movedBack(task.moves, spec!);
+  if (back) return back;
   result.spec = spec;
   return '';
 }

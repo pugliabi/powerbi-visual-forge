@@ -36,7 +36,7 @@ Four screens.
 
 1. **Start.** Three ways in: sketch on a blank canvas, describe in words, or upload an image. The last two go through the Ask panel (section 8). A field list is declared here (for example Date, Value, Series).
 2. **Did you mean this?** Two or three candidate layouts rendered live on dummy data, each with a one-line reason. Pick one. (The sketch path skips this screen, because the sketch already is the layout.)
-3. **Refine.** An editable canvas beside a properties panel. Drag and resize regions, change a chart type, rebind fields, toggle interactions. The Ask panel takes changes in words. A Design/Test switch turns the canvas into the pretend report (section 7). Every accepted change is a saved version with undo.
+3. **Refine.** An editable canvas beside a properties panel. Drag and resize regions, change a chart type, rebind fields, toggle interactions. The Ask panel takes changes in words. An Edit/Test switch turns the canvas into the pretend report (section 7). Every accepted change is a saved version with undo.
 4. **Build and test.** Validate, package, and open the real test report (section 9). Download the `.pbiviz`.
 
 The sketch path works with no AI at all. Describe, upload and "ask for a change" need an agent (section 8).
@@ -262,12 +262,13 @@ The studio never calls a model API. It runs the user's own agent as a command.
 | `propose` | description, image, or rough sketch, plus the field list | Two or three candidate specs, each with a one-line `rationale` |
 | `revise` | current spec, the user's canvas edits, an instruction in words | A new spec |
 | `custom-region` | spec, region id, an instruction | A module in `regions/` and an updated spec |
+| `questions` | a picture of the visual, the spec, what was moved | Three to five questions with answers to choose from |
 | `review` | a picture of the visual in four views, the spec | A reply with problems and offered fixes |
 | `ask` | a message, plus what the studio knows (below) | A reply, and at most one of: a new spec, or two or three candidates |
 
 ### The Ask panel
 
-One conversation, on every screen, through the `ask` task. The studio uses only this task and `review`; `propose`, `revise` and `custom-region` stay for the command line.
+One conversation, on every screen, through the `ask` task. The studio uses only this task, `questions` and `review`; `propose`, `revise` and `custom-region` stay for the command line.
 
 - **What the agent gets:** the screen, the message, the last 12 turns, the fields, the selected region, the sketch or picture, the proposals on screen, the layout's problems, and the error when the user pressed "Ask for help".
 - **What it answers with:** `forge-reply.json` holds the text, short answers to offer with a question, and a button to offer (the test report, or Build and test). The studio moves nothing forward by itself. The file sits in the project folder for the length of the task.
@@ -275,6 +276,11 @@ One conversation, on every screen, through the `ask` task. The studio uses only 
 - **Chart guides:** `references/charts/` has one file for each of 14 kinds of chart. It says when to use the chart and when not, gives its standards, and holds one complete spec. The tests take the spec from that same file, then validate it, draw it at two sizes and click it, so the advice and the chart cannot drift apart. `chart-standards.md` holds the rules they share and names the sources. When a message names a chart, also with a typo, the bridge puts that guide first.
 - **Guides:** `skills/visual-forge/references/` has one short guide per topic: understanding the request, choosing a chart, editing the layout, clicks and filters, custom drawing, fixing Power BI problems. The bridge names the ones for the moment and lists the rest. They are plain files, so every agent can read them, and the skill uses the same ones.
 - **Memory:** `.forge/chat.json`, at most 100 entries.
+
+### Refining by hand, and with questions
+
+- **Refine from my moves** is an `ask` with two extra inputs: a picture of the visual, and what the user moved or resized, from where to where. Moves count from the last version made for the user (by the agent, from a proposal or from the sketch), along the undo steps. `.forge/settled.json` holds those versions. The bridge rejects an answer that moves those things more than 0.15 of the canvas or changes their size by about half, and asks once more with the boxes the user chose.
+- **Refine with questions** runs the `questions` task. It returns three to five questions with two to four answers each and changes nothing. The studio shows them one at a time. The answers go to the `ask` task in one message, so the whole round takes two agent runs and no waiting in between.
 
 ### The reviewer
 
@@ -308,6 +314,8 @@ Optional next to `preset`:
 `timeoutMinutes` (default 10) and `unsetEnv` (more variables to hide) work with a preset or a command.
 
 The studio's Settings screen and `visual-forge agent` edit the home folder's file, show what is installed and signed in, and can check an agent by having it write one small file. That check is the only sure one: an agent can be signed in and still be refused a model or blocked by a company policy.
+
+A project can come from someone else. So its own `forge.config.json` may pick a preset, but one with a `command`, or one that asks for an API key, is refused. Those only count in the home folder's file. `VISUAL_FORGE_TRUST_PROJECTS=1` lifts this, for tests.
 
 With no agent configured, the Ask panel says so and links to Settings, and the sketch path still works end to end.
 
@@ -370,6 +378,8 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 | `visual-forge accept <n>` | Makes proposal n the current spec |
 | `visual-forge ask "<message>" [--step <screen>] [--image <file>]` | Runs the `ask` task, as the Ask panel does |
 | `visual-forge picture [file.png]` | Saves a picture of the visual in four views. Needs no agent |
+| `visual-forge refine` | Finishes the layout from what was moved by hand |
+| `visual-forge questions` | Runs the `questions` task |
 | `visual-forge review` | Runs the `review` task |
 | `visual-forge revise "<instruction>"` | Runs the `revise` task on the current spec |
 | `visual-forge region <id> "<instruction>"` | Runs the `custom-region` task |

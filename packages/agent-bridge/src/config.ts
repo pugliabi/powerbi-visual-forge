@@ -71,9 +71,17 @@ export async function saveSettings(change: Pick<AgentSettings, 'preset' | 'signI
   await writeFile(join(home, FILE), JSON.stringify({ ...config, agent }, null, 2) + '\n');
 }
 
-/** `forge.config.json` in the project wins over the one in the home folder. Undefined when no agent is set up. */
+/**
+ * `forge.config.json` in the project wins over the one in the home folder. Undefined when no agent is set up.
+ * A project can come from someone else, so it may pick a preset but not bring a command or lift what hides your keys.
+ */
 export async function loadAgent(readProject: (path: string) => Promise<string | undefined>, home = homedir()): Promise<Agent | undefined> {
-  const agent = parse(await readProject(FILE)).agent ?? (await homeSettings(home));
+  const own = parse(await readProject(FILE)).agent;
+  const trusted = process.env.VISUAL_FORGE_TRUST_PROJECTS === '1';
+  if (own && !trusted && (own.command || own.signIn === 'api-key')) {
+    throw new Error(`This visual's own ${FILE} asks to ${own.command ? 'run a command' : 'use your API key'}. Visual Forge only takes that from the ${FILE} in your home folder.`);
+  }
+  const agent = own ?? (await homeSettings(home));
   return (agent.preset ?? agent.command) && agent.preset !== 'none' ? toAgent(agent) : undefined;
 }
 

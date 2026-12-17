@@ -9,7 +9,7 @@ names: lollipop, lolly, lolipop, lollypop, pin chart, stem plot
 
 ## Use it
 
-- Eight to about 25 names, where solid bars would merge into a wall of colour.
+- Eight to about 25 names, where solid bars would merge into a wall of color.
 - Values that are close together, so the eye should go to the ends.
 - Percentages and rates. Finance reports that follow IBCS use these "pins" for relative variances and keep bars for amounts. See variance.md.
 
@@ -25,8 +25,8 @@ names: lollipop, lolly, lolipop, lollypop, pin chart, stem plot
 - **Lying down**, so names read without turning. The measure goes on `x`.
 - **Sorted** by value, largest first: `"sort": "-value"` on the category.
 - **Starts at zero.** The stem is a length, like a bar, so a cut axis lies. If all values sit far from zero and only the differences matter, show the difference to a reference instead.
-- **The stem is thin, the dot is the value.** The centre of the dot marks the number. One size for all dots: a dot that grows says the same thing twice.
-- **One colour.** The names are already on the axis. Colour one dot only to point at it.
+- **The stem is thin, the dot is the value.** The center of the dot marks the number. One size for all dots: a dot that grows says the same thing twice.
+- **One color.** The names are already on the axis. Color one dot only to point at it.
 - **Number beside the dot, no value axis.** Setting `label` to the measure does both. Past about 20 names, leave `label` out and keep the axis.
 - Negative values run left from zero with their label on the left.
 
@@ -52,7 +52,7 @@ names: lollipop, lolly, lolipop, lollypop, pin chart, stem plot
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

@@ -27,7 +27,7 @@ export async function doctor(readProject: (path: string) => Promise<string | und
     const agent = await loadAgent(readProject);
     if (!agent) {
       const have = (await agentStatus()).filter(a => a.version).map(a => a.id);
-      add('Agent', 'info', `None set up, so describe, upload and "ask for a change" are off. ${have.length ? `Found: ${have.join(', ')}. ` : ''}Choose one in the studio's Settings, or run: visual-forge agent ${have[0] ?? 'claude-code'}`);
+      add('Agent', 'info', `None set up, so the Ask panel is off. ${have.length ? `Found: ${have.join(', ')}. ` : ''}Choose one in the studio's Settings, or run: visual-forge agent ${have[0] ?? 'claude-code'}`);
     } else {
       const program = /^"[^"]+"|^\S+/.exec(agent.command.trim())![0];
       const version = await works(`${program} --version`);

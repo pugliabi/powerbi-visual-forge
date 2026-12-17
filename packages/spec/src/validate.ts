@@ -114,7 +114,7 @@ function bindings(spec: LayoutSpec): Issue[] {
       const at = `${path}/chart/interactions/brush`;
       const field = fields.get(encoding[brush.axis]?.field ?? '');
       if (mark === 'arc') add(at, 'an arc chart cannot be brushed');
-      else if (brush.asFilter && field && (field.kind !== 'category' || field.type === 'text')) {
+      else if (brush.asFilter !== false && field && (field.kind !== 'category' || field.type === 'text')) {
         add(at, `a brush can only filter by a date or number category, and "${field.id}" is a ${field.type} ${field.kind}`);
       }
     }

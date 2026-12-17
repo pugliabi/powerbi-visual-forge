@@ -22,10 +22,46 @@ const closedLoader = {
 
 const logger = vega.logger(vega.Error);
 
+/**
+ * Vega-Lite drops a sort by sum, or by "-x", when the layers of a chart do not share their data, for example because one has a
+ * filter. The names then come out from A to Z, and charts side by side stop lining up. It does keep a sort by the largest
+ * value, which is the same thing when each name has one row. So when it says that it dropped a sort, this asks that way.
+ */
+function compileInOrder(source: Record<string, unknown>) {
+  let dropped = false;
+  const listen = { ...logger, warn: (...text: unknown[]) => { dropped ||= /sort propert/i.test(text.join(' ')); return listen; } } as typeof logger;
+  const first = compile(source as unknown as TopLevelSpec, { logger: listen }).spec;
+  return dropped ? compile(sortByLargest(source) as unknown as TopLevelSpec, { logger }).spec : first;
+}
+
+type Json = Record<string, unknown>;
+function sortByLargest(source: Json): Json {
+  /** The field a channel shows, in this spec or in the first layer that has it. */
+  const fieldOf = (spec: Json, channel: string): string | undefined => {
+    const own = ((spec.encoding as Json | undefined)?.[channel] as Json | undefined)?.field;
+    if (typeof own === 'string') return own;
+    for (const layer of (spec.layer as Json[] | undefined) ?? []) { const f = fieldOf(layer, channel); if (f) return f; }
+    return undefined;
+  };
+  const fix = (spec: Json): Json => {
+    const encoding = Object.fromEntries(Object.entries((spec.encoding as Json | undefined) ?? {}).map(([name, value]) => {
+      const sort = (value as Json | null)?.sort;
+      if (typeof sort === 'string' && /^-?[xy]$/.test(sort)) {
+        const field = fieldOf(source, sort.replace('-', ''));
+        return [name, field ? { ...(value as Json), sort: { field, op: 'max', order: sort.startsWith('-') ? 'descending' : 'ascending' } } : value];
+      }
+      const by = sort as Json | undefined;
+      return [name, by && typeof by === 'object' && !Array.isArray(by) && by.field && !['min', 'max', 'count'].includes(String(by.op)) ? { ...(value as Json), sort: { ...by, op: 'max' } } : value];
+    }));
+    return { ...spec, ...(spec.encoding ? { encoding } : {}), ...(Array.isArray(spec.layer) ? { layer: (spec.layer as Json[]).map(fix) } : {}) };
+  };
+  return fix(source);
+}
+
 export function mountChart(el: HTMLElement, region: ChartRegion, env: Env): ChartView {
   const size = { width: Math.max(1, Math.floor(el.clientWidth)), height: Math.max(1, Math.floor(el.clientHeight)) };
   const chart = compileChart(region, env, size);
-  const { spec } = compile(chart.spec as unknown as TopLevelSpec, { logger });
+  const spec = compileInOrder(chart.spec);
   // Interpreter mode: expressions are walked as data, never turned into code.
   const runtime = vega.parse(spec, undefined, { ast: true } as object);
   const view = new vega.View(runtime, { renderer: 'svg', container: el, hover: false, loader: closedLoader as never, logger, expr: expressionInterpreter } as vega.ViewOptions);

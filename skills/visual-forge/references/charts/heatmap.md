@@ -1,5 +1,5 @@
 ---
-description: A grid of two categories with colour for the value. Finds patterns across many combinations at once.
+description: A grid of two categories with color for the value. Finds patterns across many combinations at once.
 names: heatmap, heat map, highlight table, matrix chart, calendar heatmap, cohort
 ---
 # Heatmap
@@ -13,12 +13,12 @@ names: heatmap, heat map, highlight table, matrix chart, calendar heatmap, cohor
 
 ## Use something else
 
-- Exact comparisons: bars. Colour only tells roughly how much.
+- Exact comparisons: bars. Color only tells roughly how much.
 - A Power BI matrix with conditional formatting does this too. Say so if nothing else is needed.
 
 ## Standards
 
-- **One colour, light to dark**, for amounts. Two colours with a neutral middle only when there is a real middle, such as zero or the plan. Never a rainbow.
+- **One color, light to dark**, for amounts. Two colors with a neutral middle only when there is a real middle, such as zero or the plan. Never a rainbow.
 - **Order both axes with meaning:** time in order, names by total. A grid from A to Z hides the pattern.
 - **Write the number in the cell** when there is room. Switch the text between light and dark so it stays readable.
 - A thin gap between cells, no borders or grid.
@@ -55,7 +55,7 @@ names: heatmap, heat map, highlight table, matrix chart, calendar heatmap, cohor
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

@@ -82,6 +82,7 @@ export interface Encoding {
 
 export interface Interactions {
   select?: 'point' | 'none';
+  /** Filters the report unless `asFilter` is false. */
   brush?: { axis: 'x' | 'y'; asFilter?: boolean };
 }
 

@@ -12,7 +12,8 @@ const HELP = `Power BI Visual Forge
   visual-forge studio [dir]                  Open the studio. Creates a project if the folder is empty or new
   visual-forge recent                        List the visuals worked on lately, wherever they are
   visual-forge new <name> [--fields "Date:date,Value:number"]
-                                             Create a project. Types: date, text, number. Add ? for optional
+                                             Create a project. Types: date, text, number. Add ? for optional.
+                                             --author and --email go into the visual
   visual-forge propose --describe "<text>" | --image <file> | --sketch <file>
                                              Ask your agent for two or three layouts
   visual-forge accept <n>                    Make proposal n the current layout
@@ -20,6 +21,8 @@ const HELP = `Power BI Visual Forge
   visual-forge ask "<message>" [--step start|candidates|refine|build] [--image <file>]
                                              Talk to the assistant. It answers, asks back, or changes the layout
   visual-forge picture [file.png]            Save a picture of the visual in four views. Needs no agent
+  visual-forge refine                        Ask your agent to finish the layout from what you moved by hand
+  visual-forge questions                     Ask your agent which questions would improve the visual. Answer with ask
   visual-forge review                        Ask your agent to look at that picture and say what to fix
   visual-forge region <id> "<instruction>"   Ask your agent to write a custom D3 region
   visual-forge validate                      Check spec.json and the custom regions
@@ -179,6 +182,18 @@ const commands: Record<string, () => Promise<void>> = {
     done(r, r.reply!.text);
   },
 
+  async refine() {
+    const r = await (await open()).refineMoves(say);
+    if (!r.ok) throw new Error(r.error);
+    done(r, r.reply!.text);
+  },
+
+  async questions() {
+    const r = await (await open()).questions(say);
+    if (!r.ok) throw new Error(r.error);
+    done(r, [r.reply!.text, ...(r.reply!.questions ?? []).map((q, i) => `\n${i + 1}. ${q.question}\n${q.choices.map(c => `   - ${c}`).join('\n')}`)].join('\n'));
+  },
+
   async region() {
     const r = await (await open()).customRegion(need(rest[0], 'Give the region id'), need(rest[1], 'Say what it should draw'), say);
     if (!r.ok) throw new Error(r.error);
@@ -212,6 +227,7 @@ const commands: Record<string, () => Promise<void>> = {
     if (rest[0]) await saveSettings({ preset: rest[0], signIn: (o['sign-in'] ?? 'subscription') as SignIn, model: o.model });
     const settings = await homeSettings();
     const current = settings.preset ?? (settings.command ? 'your own command' : 'none');
+    if (o.check && current === 'none') throw new Error('No agent is set up. Choose one first, such as: visual-forge agent claude-code --check');
     if (o.check) {
       say(`Checking ${current} with a small task`);
       const problem = await checkAgent(toAgent(settings));

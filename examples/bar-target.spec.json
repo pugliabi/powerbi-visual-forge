@@ -37,7 +37,7 @@
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
     { "id": "heading", "type": "text", "label": "Title text", "default": "Actual against target" },
-    { "id": "accent", "type": "color", "label": "Bar colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Bar color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

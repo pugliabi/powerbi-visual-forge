@@ -1,12 +1,22 @@
+<p align="center">
+  <img src="docs/images/banner.png" alt="Power BI Visual Forge: make a custom visual by saying what you want" width="100%">
+</p>
+
 # Power BI Visual Forge
 
-A local studio that turns a sketch, a description or a picture into a packaged Power BI custom visual (`.pbiviz`).
+Make a Power BI custom visual by saying what you want, showing a picture, or sketching it.
 
-Draw boxes on a canvas, or say what you want and pick from two or three live layouts. Drag, resize and change it on sample data. Try it in a pretend report where clicks filter other charts. Then build it and open it in a real Power BI report.
+Visual Forge is an app for your own computer. You describe or draw a visual, pick from two or three live layouts, arrange it by hand, and test it in a pretend report. Then it builds a real `.pbiviz` file that you import into any Power BI report. You do not write code.
 
-It uses the coding agent you already have for the AI steps and stores no model key. Sketching, refining, testing and building need no AI. Everything also works from the command line.
+It has no AI of its own and stores no key. It uses the coding agent you already have: Claude Code, Codex or GitHub Copilot. Sketching, editing, testing and building work without one.
 
-## Start
+## Watch it work
+
+[![The tour: from installing, through one sentence, to a finished visual](docs/images/visual-forge-tour.gif)](docs/images/visual-forge-tour.mp4)
+
+This is the whole way from installing to a finished `.pbiviz`, with Claude Code doing the AI steps. Waiting is sped up, and each wait shows its real seconds. For full size, with pause and rewind, [open the video](docs/images/visual-forge-tour.mp4) (under 2 minutes).
+
+## Quickstart
 
 You need Windows and Node 22.18 or newer. In this folder, run:
 
@@ -14,84 +24,123 @@ You need Windows and Node 22.18 or newer. In this folder, run:
 npm run install-app
 ```
 
-Then open **Visual Forge** from the Start menu. **Recent** lists the visuals you or your agent worked on, wherever they are. **Browse** opens any other folder. A visual opens the way you left it, with its unfinished sketch, its conversation and the same screen. New ones are saved in `Visual Forge` in your home folder. The app stops when you close its window.
+Open **Visual Forge** from the Start menu. To use the AI steps, press the gear, choose your agent and press **Check it works**.
 
-The installer also adds the `visual-forge` command, which works in any folder:
+The installer needs no administrator rights. It also adds a `visual-forge` command. Run it again to update. `npm run uninstall-app` takes the app away and keeps your visuals and settings. The full walkthrough is in [Getting started](docs/getting-started.md).
 
-```
-visual-forge doctor
-visual-forge studio my-visual
-```
+## A tour of what you can do
 
-It copies the app to `%LOCALAPPDATA%\Programs\Visual Forge`, so you can move or delete this folder afterwards. Run it again to update. `npm run uninstall-app` removes everything but your visuals.
+### Say what you want
 
-The first build installs Microsoft's visual tools into `~/.visual-forge`. After that a build takes under ten seconds.
+![Typing a request and getting two or three live layouts](docs/images/ask.gif)
 
-## Turn on the AI steps
+List the fields your visual takes, then type what you want in the **Ask** panel. You can also paste a picture of a chart. The assistant answers with two or three layouts that already work on sample data. If your request leaves out something that matters, it asks one question first.
 
-With an agent set up, the **Ask** panel is there on every screen. Describe a visual or show it a picture, ask which chart fits, say what to change, or press **Ask for help** when something fails. It answers, asks one question back, or makes a change you can undo. It never builds or publishes by itself.
+### Or sketch it, with no AI
 
-**Check how it looks** has the assistant look at a picture of your visual, also at half size, in a dark report and in high contrast. It says what to fix and offers the fixes as buttons.
+![Drawing a line chart, a title and a big number, and turning them into a layout](docs/images/sketch.gif)
 
-Open **Settings** (the gear), pick Claude Code, Codex or GitHub Copilot, and press **Check it works**. Or from the command line:
+Pick a shape, drag it on the canvas and press **Use this layout**. Your boxes become a working visual at once.
 
-```
-visual-forge agent claude-code --check
-visual-forge agent codex --model gpt-5.6-terra
-visual-forge agent                                # what is installed and signed in
-```
+### It knows its charts
 
-It uses the subscription or account the agent is signed in to. An API key on your computer, such as `ANTHROPIC_API_KEY`, is hidden from the agent unless you choose it with `--sign-in api-key`.
+![The fourteen kinds of chart that have a guide](docs/images/chart-gallery.png)
 
-The choice is saved in `forge.config.json` in your home folder. Any other agent works there through its own command:
+Ask for a lollipop, a variance chart, a dumbbell, a waterfall and more. The assistant has a guide with standards and a tested layout for 14 kinds of chart. It makes the chart you ask for, and says so when another one would suit your data better. See [Charts](docs/charts.md).
 
-```json
-{ "agent": { "command": "my-agent run --prompt {prompt}" } }
-```
+### Arrange it by hand and let the assistant finish
 
-## Commands
+![Making the chart narrower by hand, then letting the assistant finish the layout](docs/images/refine-moves.gif)
+
+On **Refine** you drag things where you want them. **Refine from my moves** lines up the rest around what you placed. It keeps your things where you put them, and you can undo it.
+
+### Refine with questions
+
+![One of the questions the assistant asks about the visual](docs/images/refine-questions.png)
+
+**Refine with questions** asks three to five questions about this visual, one at a time. Press an answer, type your own, or skip. Then all the changes are made at once.
+
+### Have it checked
+
+![The assistant's review of how the visual looks, with fixes to press](docs/images/review.png)
+
+**Check how it looks** has the assistant look at a picture of your visual as designed, at half size, in a dark report and in high contrast. It says what to fix and offers the fixes as buttons.
+
+### Test it before you build
+
+![The visual in the pretend report, where a click filters the other visuals](docs/images/test-report.png)
+
+**Test** puts your visual in a pretend report with a bar chart and a list. Click a mark or drag a range, and the others filter the way they will in Power BI.
+
+### Build it for real
+
+![A finished build with the download button and the ways to test it in Power BI](docs/images/build.png)
+
+**Build the visual** makes the `.pbiviz` with Microsoft's own tools, in about ten seconds after the first time. Download it, open a test report in Power BI Desktop, or publish one to a workspace.
+
+### Go on where you left off
+
+![The home screen with recent visuals](docs/images/home.png)
+
+**Recent** lists the visuals that you or your agent worked on, wherever they are. **Browse** opens any other folder. A visual opens the way you left it, with its sketch, its conversation and the same screen.
+
+## Which agents work
+
+| Agent | What we saw |
+|---|---|
+| Claude Code | Works, on a Claude subscription |
+| Codex | Works on a ChatGPT account once **Model** is set to one that account may use |
+| GitHub Copilot | Not confirmed. It was signed in, but the account's Copilot policy refused it |
+| Any other | Through [your own command](docs/configuration.md#command) |
+
+## From the command line, or from a chat
+
+Everything works without the app too:
 
 ```
 visual-forge new "Sales by region" --fields "Date:date,Region:text,Sales:number"
-visual-forge studio sales-by-region
-visual-forge recent
-visual-forge propose --describe "a line per region I can drag across to filter the page"
-visual-forge propose --image idea.png
-visual-forge accept 1
-visual-forge ask "which chart would show who sells the most?" --step start
-visual-forge review
-visual-forge picture look.png
-visual-forge revise "put the total under the title"
-visual-forge region main "a gauge with a needle"
-visual-forge validate
-visual-forge build
-visual-forge test --desktop
-visual-forge test --service --workspace <id>
+visual-forge propose --describe "a line per region I can drag across to filter the page" --dir sales-by-region
+visual-forge accept 1 --dir sales-by-region
+visual-forge picture look.png --dir sales-by-region
+visual-forge build --dir sales-by-region
 ```
 
-Each one works on the current folder or `--dir <folder>`, and takes `--json`.
+`visual-forge --help` lists the rest. Each command takes `--json`.
 
-`test --desktop` opens a report with your visual, a core chart and a slicer. Press **Refresh now** when Desktop says the tables have no data.
-
-To use your own sample data, save it as `data/sample.csv` in the project folder, with one column per field.
-
-## Charts it knows
-
-Ask for a chart by name, or for advice. The assistant has standards and a tested layout for lollipop, variance (IBCS style), dumbbell, slope, bullet, waterfall, stacked and 100% bars, small multiples, line, heatmap, scatter, distribution, bump and Pareto charts. It makes the chart you ask for, and says so when another one would suit your data better.
-
-Lollipop is also a chart type of its own, in the sketch tools and the chart list.
-
-## For agents
-
-[`skills/visual-forge/SKILL.md`](skills/visual-forge/SKILL.md) teaches an agent to build visuals from a chat, without the studio. [`layout-spec.md`](skills/visual-forge/references/layout-spec.md) describes the one file it writes. The other files in `references/` are short guides for each step. The Ask panel gives its agent the same ones, so improving a guide improves both.
+[`skills/visual-forge/SKILL.md`](skills/visual-forge/SKILL.md) teaches an agent to make visuals from a chat. What it makes shows up under **Recent** in the app.
 
 ## Good to know
 
-- A visual takes one to three fields to group by and one to eight measures.
+- A visual takes one to three fields to group by and one to eight measures. It receives at most 30,000 rows.
 - Use the plain date column in Power BI, not the automatic date hierarchy.
 - Big numbers add up the rows the visual receives, so they are wrong for ratios and distinct counts.
-- In a visual with a range brush, a click filters other visuals instead of highlighting them, and the filter is saved with the report. Power BI does not allow both. Section 16 of the design explains why.
-- Region code written by an agent is linted and runs in a sandboxed frame with no network. The lint catches mistakes, not a determined attacker, so read the code before you share a visual that has some.
+- When a visual has a range you can drag to filter, a click filters the other visuals instead of highlighting them. Power BI does not allow both.
+- Code that an agent writes for a custom drawing is checked and runs without network access. The check catches mistakes, not a determined attacker. Read the code before you share a visual that has some.
+
+## Documentation
+
+- [Getting started](docs/getting-started.md): install it, choose an agent, make your first visual
+- [Features](docs/features.md): every screen, with an example each
+- [The assistant](docs/assistant.md): what to ask, what it can change, what is sent
+- [Charts](docs/charts.md): which chart for which question
+- [Examples](docs/examples.md): ten recipes to follow
+- [Configuration](docs/configuration.md): settings, folders and every command
+- [Troubleshooting](docs/troubleshooting.md) and [FAQ](docs/faq.md)
+- [Technical reference](docs/tech_reference.md) and [changelog](docs/changelog.md)
+
+## Repository layout
+
+```
+apps/studio        the app's screens (React, Fluent UI)
+apps/server        the local server behind them
+apps/cli           the visual-forge command
+packages/          the parts: layout spec, drawing kernel, builder, agent bridge and more
+skills/            the skill and guides that agents read
+examples/          three complete layouts
+docs/              documentation, and the design in docs/superpowers
+scripts/           the installer, and the recorder for the pictures in these docs
+tests/             browser, build and Power BI Desktop tests
+```
 
 ## Work on it
 
@@ -102,13 +151,10 @@ npm run typecheck
 npm test                # unit tests
 npm run test:browser    # kernel, pretend report and studio in a headless browser
 npm run test:build      # real packages, run against a mock Power BI host
-node tests/desktop-acceptance.ts <VisualForgeTest.pbip>    # in Power BI Desktop
+npm run docs:media      # records the pictures and the video again
 ```
 
-The browser tests need `npx playwright install chromium-headless-shell` once.
-
-- Design: [`docs/superpowers/specs/2026-12-16-visual-forge-design.md`](docs/superpowers/specs/2026-12-16-visual-forge-design.md)
-- After changing the shape of the layout spec, run `node packages/spec/src/make-schema.ts` and update the skill.
+The browser tests need `npx playwright install chromium-headless-shell` once. More in the [technical reference](docs/tech_reference.md).
 
 ---
 

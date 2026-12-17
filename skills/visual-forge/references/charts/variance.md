@@ -12,8 +12,8 @@ names: variance, actual vs plan, actual vs budget, budget vs actual, plan vs act
 These follow the IBCS notation that finance teams know.
 
 - **Amounts are bars, percentages are pins.** Two shapes stop people from comparing a percentage with an amount.
-- **Colour means good or bad for the business**, not up or down. For costs, above plan is bad: swap the two colours. Use blue or grey when neither is better.
-- Never colour alone: the direction from zero and the sign say it too. Always write the **+**.
+- **Color means good or bad for the business**, not up or down. For costs, above plan is bad: swap the two colors. Use blue or gray when neither is better.
+- Never color alone: the direction from zero and the sign say it too. Always write the **+**.
 - **Labels sit outside**, on the side the bar points to.
 - **Same order in every panel**, so one row reads straight across. Sort by the actual, or by the variance when that is the question.
 - **No percentage when the reference is zero or negative.** The result means nothing. Leave it blank.
@@ -24,7 +24,7 @@ These follow the IBCS notation that finance teams know.
 
 - How did we get from plan to actual: waterfall.md.
 - Is each one over the line, yes or no: bullet.md.
-- Plan against actual over time: two lines, the plan dashed or grey.
+- Plan against actual over time: two lines, the plan dashed or gray.
 
 ## Spec
 
@@ -57,7 +57,7 @@ These follow the IBCS notation that finance teams know.
           { "calculate": "datum.actual - datum.plan", "as": "diff" }
         ],
         "encoding": {
-          "y": { "field": "product", "type": "nominal", "axis": null, "sort": { "field": "actual", "op": "sum", "order": "descending" } },
+          "y": { "field": "product", "type": "nominal", "axis": null, "sort": { "field": "actual", "op": "max", "order": "descending" } },
           "x": { "field": "diff", "type": "quantitative", "axis": null, "scale": { "padding": { "expr": "width / 4" } } }
         },
         "layer": [
@@ -76,7 +76,7 @@ These follow the IBCS notation that finance teams know.
           { "calculate": "datum.plan > 0 ? (datum.actual - datum.plan) / datum.plan : null", "as": "pct" }
         ],
         "encoding": {
-          "y": { "field": "product", "type": "nominal", "axis": null, "sort": { "field": "actual", "op": "sum", "order": "descending" } },
+          "y": { "field": "product", "type": "nominal", "axis": null, "sort": { "field": "actual", "op": "max", "order": "descending" } },
           "x": { "field": "pct", "type": "quantitative", "axis": null, "scale": { "padding": { "expr": "width / 3.5" }, "zero": true } },
           "color": { "condition": { "test": "datum.pct < 0", "value": { "expr": "vfBad" } }, "value": { "expr": "vfGood" } }
         },

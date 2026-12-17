@@ -22,7 +22,7 @@ names: part to whole, stacked bar, stacked column, 100% stacked, pie, donut, dou
 - The parts must **add up to a whole**. Never stack averages, rates or overlapping groups.
 - **At most five or six parts.** Put the rest in "Other".
 - **The part that matters sits on the baseline.** Only that one and the last can be compared exactly.
-- Same order and same colours in every bar. The legend follows that order.
+- Same order and same colors in every bar. The legend follows that order.
 - A 100% bar hides that one group may be ten times bigger. Say so, or show the totals too.
 - A pie starts at the top, largest first, with the share written on it. No 3D, no exploded slices. Never two pies to compare.
 
@@ -53,7 +53,7 @@ names: part to whole, stacked bar, stacked column, 100% stacked, pie, donut, dou
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "First colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "First color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

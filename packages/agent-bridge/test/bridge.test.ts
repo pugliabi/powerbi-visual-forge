@@ -150,6 +150,26 @@ describe('ask', () => {
     expect(r).toMatchObject({ ok: true, attempts: 2, spec: { regions: [{ module: 'regions/dots2.ts' }, ...spec.regions.slice(1).map(() => ({}))] } });
     expect((await store.list('regions')).sort()).toEqual(['regions/dots.ts', 'regions/dots2.ts']);
   });
+  it('finishes a layout from what was moved, and may not move those things back', async () => {
+    const moves = [{ id: 'main', what: 'the line chart', from: { x: 0, y: 0, w: 1, h: 1 }, to: spec.regions.find(r => r.id === 'main')!.box }];
+    const done = await run('finish', ask({ moves, look: new Uint8Array([1]) }));
+    expect(done).toMatchObject({ ok: true, attempts: 1 });
+    expect(await file('task.md')).toMatch(/Their arrangement is the brief/);
+    expect(await file('moves.md')).toMatch(/the line chart \(region `main`\): .*made smaller/);
+    expect(await file('look.png')).toBeDefined();
+    await store.saveSpec(spec);
+    const r = await run('move-back', ask({ moves }));
+    expect(r).toMatchObject({ ok: true, attempts: 2 });
+    expect(await file('errors.md')).toMatch(/The user put these where they want them.*the line chart/);
+    expect(r.spec!.regions.find(x => x.id === 'main')!.box.w).toBeCloseTo(moves[0]!.to.w, 1);
+  });
+  it('asks a few questions and changes nothing', async () => {
+    const r = await run('questions', { kind: 'questions', moves: [] });
+    expect(r.reply!.questions).toHaveLength(3);
+    expect(await store.readSpec()).toEqual(spec);
+    expect(await file('task.md')).toContain('lollipop.md');
+    for (const questions of ['x', [{}], [{ question: 'a', choices: ['b'] }], [{ question: 'a', choices: ['b', 1] }], [null]]) expect(readReply(JSON.stringify({ text: 'a', questions }))).toHaveProperty('problem');
+  });
   it('reviews a picture without the conversation, and may not change the layout', async () => {
     const review: Task = { kind: 'review', picture: new Uint8Array([1, 2, 3]) };
     expect(await run('question', review)).toMatchObject({ ok: true, reply: { choices: ['Yes, the page', 'Only highlight'] } });
@@ -174,7 +194,14 @@ describe('loadAgent', () => {
     expect((await loadAgent(none, dir))!.name).toBe('Codex');
     expect((await loadAgent(async () => '{"agent":{"preset":"claude-code"}}', dir))!.name).toBe('Claude Code');
     await expect(loadAgent(async () => '{"agent":{"preset":"x"}}', dir)).rejects.toThrow(/Unknown agent preset/);
-    await expect(loadAgent(async () => '{"agent":{"command":"foo"}}', dir)).rejects.toThrow(/\{prompt\}/);
+    await store.write('forge.config.json', '{"agent":{"command":"foo"}}');
+    await expect(loadAgent(none, dir)).rejects.toThrow(/\{prompt\}/);
+  });
+  it('does not let a project bring its own command or use your key', async () => {
+    await store.write('forge.config.json', '{"agent":{"preset":"codex"}}');
+    for (const agent of ['{"command":"evil {prompt}"}', '{"preset":"claude-code","command":"evil {prompt}"}', '{"preset":"claude-code","signIn":"api-key"}']) {
+      await expect(loadAgent(async () => `{"agent":${agent}}`, dir)).rejects.toThrow(/home folder/);
+    }
   });
 });
 

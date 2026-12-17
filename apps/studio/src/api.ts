@@ -10,6 +10,8 @@ export interface Project {
   history: { versions: number; canUndo: boolean; canRedo: boolean };
   candidates: Candidate[];
   chat: ChatEntry[];
+  /** How many things were moved, resized or added by hand since the layout was last made. */
+  moves: number;
   agent: { name?: string; hint?: string };
   sample: Sample;
   regionScript: string;
@@ -29,7 +31,8 @@ export type SignIn = 'subscription' | 'api-key';
 export interface AgentChoice { preset?: string; signIn: SignIn; model?: string }
 export interface AgentStatus { id: string; label: string; version?: string; account: string; signedIn?: boolean; plan?: string; login: string; key: string; keySet: boolean }
 export interface AgentSettings extends AgentChoice { /** The user's own command line, from the file. */ command?: string; agents: AgentStatus[]; /** The open visual has a settings file of its own. */ overridden: boolean }
-export interface ChatEntry { role: 'user' | 'agent'; text: string; choices?: string[]; next?: 'test' | 'build'; picture?: string; did?: 'changed' | 'proposed'; version?: number }
+export interface Question { question: string; choices: string[] }
+export interface ChatEntry { role: 'user' | 'agent'; text: string; choices?: string[]; next?: 'test' | 'build'; picture?: string; did?: 'changed' | 'proposed'; version?: number; questions?: Question[] }
 export interface AskInput { message: string; step: string; regionId?: string; error?: string; fields?: Field[]; sketch?: Sketch; image?: { name: string; data: string } }
 export interface TaskResult { ok: boolean; candidates: Candidate[]; spec?: LayoutSpec; error?: string }
 export type TestResult =
@@ -78,6 +81,8 @@ export const api = {
   useSketch: (sketch: Sketch, fields: Field[]) => call<Project>('POST', 'sketch', { sketch, fields }),
   accept: (path: string) => call<Project>('POST', 'accept', { path }),
   ask: (input: AskInput) => call<TaskResult>('POST', 'ask', input),
+  refineMoves: () => call<TaskResult>('POST', 'refine-moves', {}),
+  questions: () => call<TaskResult>('POST', 'questions', {}),
   review: () => call<TaskResult>('POST', 'review', {}),
   clearChat: () => call<Project>('POST', 'chat/clear', {}),
   build: () => call<{ path: string; bytes: number; seconds: number }>('POST', 'build', {}),

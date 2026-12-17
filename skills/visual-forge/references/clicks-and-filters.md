@@ -8,7 +8,7 @@ description: How clicking, dragging a range and filters work between this visual
 | Click a mark | `"select": "point"` | The other visuals highlight or filter to it |
 | Ctrl+click | the same | Adds to what is selected |
 | Click it again, or click empty space | the same | Clears it |
-| Drag a range, only to look | `"brush": { "axis": "x" }` | None |
+| Drag a range, only to look | `"brush": { "axis": "x", "asFilter": false }` | None |
 | Drag a range that filters | `"brush": { "axis": "x", "asFilter": true }` | Filters every visual on the page |
 
 Put `"select": "point"` on every chart unless the user wants it still. A brush needs a date or number category on its axis. It does not work on text.
@@ -20,7 +20,7 @@ Power BI ignores selections from a visual that can filter. So with `"asFilter": 
 - Other visuals **filter** to the click. They do not **highlight** it (the faded bars).
 - The click and the range are saved with the report, like a slicer.
 
-Tell the user this when you add a filtering brush. If highlighting matters more to them, leave `asFilter` out. Power BI does not allow both.
+Tell the user this when you add a filtering brush. If highlighting matters more to them, set `"asFilter": false`. Leaving it out means true. Power BI does not allow both.
 
 ## Filters coming in
 

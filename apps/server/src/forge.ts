@@ -1,11 +1,11 @@
 /** Everything you can do to one visual. The command line and the studio both call this. */
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
-import { loadAgent, runTask, type Agent, type Candidate, type Reply, type Step, type Task, type TaskResult } from '@visual-forge/agent-bridge';
+import { loadAgent, runTask, type Agent, type Candidate, type Move, type Reply, type Step, type Task, type TaskResult } from '@visual-forge/agent-bridge';
 import { BuildError, buildVisual, bundleRegions, lintRegion, PbivizCliPackager, validateAll, type ForgeFile, type Log, type Packager } from '@visual-forge/builder';
 import { generateRows, rowsFromCsv } from '@visual-forge/dummy-data';
 import { snapshot } from '@visual-forge/fake-host/snapshot';
-import { parseFields, relaxUnusedFields, sketchToSpec, starterSpec, toId, type Field, type Issue, type LayoutSpec, type Row, type Sketch } from '@visual-forge/spec';
+import { parseFields, relaxUnusedFields, sketchToSpec, starterSpec, toId, type Field, type Issue, type LayoutSpec, type Region, type Row, type Sketch } from '@visual-forge/spec';
 import { LocalFolderStore, readProject, toJson, type ProjectStore } from '@visual-forge/store';
 import { generateTestProject, openInDesktop, PROJECT, publishTest, type FileMap, type Published } from '@visual-forge/test-publisher';
 
@@ -199,7 +199,7 @@ export class Forge {
   clearChat(): Promise<void> { return this.store.remove(CHAT); }
 
   /** One message to the assistant. It answers, asks back, changes the layout or writes proposals. */
-  async ask(input: AskInput, log: Log = () => {}): Promise<TaskResult> {
+  async ask(input: AskInput, log: Log = () => {}, extra: { look?: Uint8Array; moves?: Move[] } = {}): Promise<TaskResult> {
     const message = input.message?.trim() || (input.image ? 'Make a visual like this picture.' : input.sketch ? 'Make a visual from my sketch.' : '');
     if (!message) throw new Error('Type a message, or add a picture.');
     const [spec, chat] = [await this.spec(), await this.chat()];
@@ -219,17 +219,77 @@ export class Forge {
     const result = await this.task({
       kind: 'ask', step: input.step, message, image, sketch: input.sketch, error: input.error?.slice(-8000),
       turns: recent.map(({ role, text }) => ({ role, text })), fields: input.fields ?? spec.fields, region: spec.regions.find(r => r.id === input.regionId),
-      issues: await this.validate(spec), candidates: (await this.candidates()).map(c => c.spec),
+      issues: await this.validate(spec), candidates: (await this.candidates()).map(c => c.spec), ...extra,
     }, log);
     if (!result.ok) return result;
 
-    if (result.spec) await this.store.saveSpec(result.spec);
+    if (result.spec) { await this.store.saveSpec(result.spec); await this.settle(); }
     const did = result.spec ? 'changed' : result.candidates.length ? 'proposed' : undefined;
     await this.remember(
       { role: 'user', text: message, ...(picture ? { picture } : {}) },
       { role: 'agent', ...result.reply!, ...(did ? { did } : {}), ...(result.spec ? { version: (await this.store.history()).versions } : {}) },
     );
     return result;
+  }
+
+  /**
+   * What the user moved, resized or added by hand since the layout was last made for them: by the agent, from a proposal or
+   * from the sketch. Follows the undo steps, so undoing an agent's change brings the earlier moves back.
+   */
+  async moves(): Promise<{ moved: Move[]; added: string[] }> {
+    const trail = await this.store.trail();
+    const settled = new Set(await this.settled());
+    const now = await this.spec();
+    const from = trail.findLast(n => settled.has(n));
+    let old = from === undefined ? undefined : await this.store.version(from);
+    if (!old) {
+      // Nobody noted where this layout came from: it is older than that, or an agent wrote it from a chat.
+      // It then starts at the first version with the same things in it.
+      const things = (s: LayoutSpec) => s.regions.map(r => `${r.id}:${r.type}`).sort().join();
+      for (const n of trail.toReversed()) {
+        const spec = await this.store.version(n);
+        if (!spec || things(spec) !== things(now)) break;
+        old = spec;
+      }
+    }
+    if (!old) return { moved: [], added: [] };
+    const moved = now.regions.flatMap((r): Move[] => {
+      const was = old.regions.find(o => o.id === r.id)?.box;
+      const far = was && (['x', 'y', 'w', 'h'] as const).some(k => Math.abs(was[k] - r.box[k]) > 0.005);
+      return far ? [{ id: r.id, what: nameOf(r), from: was, to: r.box }] : [];
+    });
+    return { moved, added: now.regions.filter(r => !old.regions.some(o => o.id === r.id)).map(nameOf) };
+  }
+  private async settled(): Promise<number[]> {
+    try { return JSON.parse((await this.store.readText(SETTLED)) ?? '[]') as number[]; } catch { return []; }
+  }
+  /** Marks the current version as made for the user. Moves count from here. */
+  private async settle(): Promise<void> {
+    const now = (await this.store.trail()).at(-1);
+    if (now !== undefined) await this.store.write(SETTLED, JSON.stringify([...new Set([...(await this.settled()), now])]));
+  }
+
+  /** Has the agent finish the layout from what the user arranged. It keeps moved things where they were put. */
+  async refineMoves(log: Log = () => {}): Promise<TaskResult> {
+    if (!(await this.agent())) throw new Error(NO_AGENT);
+    const { moved, added } = await this.moves();
+    if (!moved.length && !added.length) throw new Error('Move or resize something first. The assistant refines the layout from that.');
+    const message = `${FROM_MOVES}${added.length ? ` I also added ${added.join(', ')}.` : ''}`;
+    return this.ask({ message, step: 'refine' }, log, { moves: moved, look: await this.look(log) });
+  }
+
+  /** Has the agent think of a few questions about this visual. The answers go back through `ask`. */
+  async questions(log: Log = () => {}): Promise<TaskResult> {
+    if (!(await this.agent())) throw new Error(NO_AGENT);
+    const result = await this.task({ kind: 'questions', look: await this.look(log), moves: (await this.moves()).moved }, log);
+    if (result.ok) await this.remember({ role: 'user', text: QUESTIONS }, { role: 'agent', ...result.reply! });
+    return result;
+  }
+
+  /** The picture when there can be one. Refining also works without. */
+  private async look(log: Log): Promise<Uint8Array | undefined> {
+    log('Taking a picture of the visual');
+    return this.picture().catch(e => { log(`Going on without a picture. ${(e as Error).message.split('\n')[0]}`); return undefined; });
   }
 
   /** A picture of the visual in four views. Needs no agent. */
@@ -268,6 +328,7 @@ export class Forge {
     if (!found) throw new Error(`There is no valid proposal at ${path}.`);
     const { rationale: _, ...spec } = found.spec;
     await this.save(spec);
+    await this.settle();
     return spec;
   }
 
@@ -279,13 +340,14 @@ export class Forge {
     const spec = sketchToSpec(sketch, fields ?? old.fields, old.name);
     const issues = await this.save(spec);
     if (issues.length) throw new Error(issues.map(i => i.message).join('; '));
+    await this.settle();
     return spec;
   }
 
   async revise(instruction: string, log: Log = () => {}): Promise<TaskResult> {
     if (!instruction.trim()) throw new Error('Say what to change.');
     const result = await this.task({ kind: 'revise', instruction }, log);
-    if (result.spec) await this.store.saveSpec(result.spec);
+    if (result.spec) { await this.store.saveSpec(result.spec); await this.settle(); }
     return result;
   }
 
@@ -295,7 +357,7 @@ export class Forge {
     if (!region) throw new Error(`There is no region "${regionId}".`);
     const module = region.type === 'custom' ? region.module : `regions/${regionId}.ts`;
     const result = await this.task({ kind: 'custom-region', regionId, instruction, module }, log);
-    if (result.spec) await this.store.saveSpec(result.spec);
+    if (result.spec) { await this.store.saveSpec(result.spec); await this.settle(); }
     return result;
   }
 
@@ -350,6 +412,16 @@ export interface ChatEntry extends Reply {
   version?: number;
 }
 export const REVIEW = 'Check how it looks';
+export const FROM_MOVES = 'Refine the layout from what I moved.';
+export const QUESTIONS = 'Refine it with questions';
+const SETTLED = '.forge/settled.json';
+
+/** What a person would call a region. */
+function nameOf(r: Region): string {
+  if (r.type === 'text') return `the text "${r.text.replace(/\{\{(field|setting):([^}]*)\}\}/g, '$2').slice(0, 40)}"`;
+  if (r.type === 'chart') return r.chart ? `the ${{ point: 'scatter', arc: 'donut' }[r.chart.mark as string] ?? r.chart.mark} chart` : 'the chart';
+  return { kpi: 'the big number', shape: 'the shape', custom: 'the custom drawing' }[r.type];
+}
 const CHAT = '.forge/chat.json';
 /** How many earlier messages the agent sees. */
 const TURNS = 12;

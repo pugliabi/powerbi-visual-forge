@@ -12,7 +12,7 @@ names: scatter, scatterplot, scatter plot, bubble, correlation, quadrant, relati
 - One dot is one thing. Put that thing in a field, so a click and a tooltip can name it.
 - The measure that may explain goes on `x`, the result on `y`.
 - **Axes need not start at zero.** Both need a title with the unit, because nothing else says what they are.
-- **At most three or four colours**, for groups. A colour per dot means nothing.
+- **At most three or four colors**, for groups. A color per dot means nothing.
 - Size shows area and is read roughly. Use it for a third measure that is only context, and give it a legend.
 - Many dots that overlap: make them smaller or lighter.
 - Lines at the average or target split it into quadrants. Name the corners, such as "high sales, low margin".
@@ -57,7 +57,7 @@ names: scatter, scatterplot, scatter plot, bubble, correlation, quadrant, relati
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

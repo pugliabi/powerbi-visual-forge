@@ -51,7 +51,7 @@ Power BI only sends the rows that the fields in the wells make. Without a field 
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

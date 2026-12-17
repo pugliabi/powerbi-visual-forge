@@ -1,5 +1,5 @@
 ---
-description: The same small chart repeated per group on one scale. The cure for a chart with too many lines or colours.
+description: The same small chart repeated per group on one scale. The cure for a chart with too many lines or colors.
 names: small multiples, trellis, facet, panel chart, sparkline grid, one chart per
 ---
 # Small multiples
@@ -9,13 +9,13 @@ names: small multiples, trellis, facet, panel chart, sparkline grid, one chart p
 
 ## Use it
 
-- More than four lines, or more colours than a legend can carry.
+- More than four lines, or more colors than a legend can carry.
 - Four to about 12 panels. Fewer fit in one chart. More need a bigger visual.
 
 ## Standards
 
 - **One scale for all panels**, always. Different scales make a small group look as big as a large one. If the shape is all that matters, index each to 100 and say so.
-- Same size, same axes, same colour. Only the data differs. The panel's name is its header, so no legend.
+- Same size, same axes, same color. Only the data differs. The panel's name is its header, so no legend.
 - Put the panels in an order that means something: by size, or the order people know.
 - Keep axis labels to a few. The panels are small.
 - One mark per panel. Detail belongs in a tooltip or another visual.
@@ -55,7 +55,7 @@ Leave `width` and `height` out of the inner `spec`. The panels then share the re
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

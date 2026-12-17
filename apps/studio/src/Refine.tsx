@@ -1,5 +1,5 @@
 import { Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Select, Switch, Tab, TabList, Textarea } from '@fluentui/react-components';
-import { AddRegular, SendRegular } from '@fluentui/react-icons';
+import { AddRegular, ChatHelpRegular, SparkleRegular } from '@fluentui/react-icons';
 import type { ThemeName } from '@visual-forge/fake-host/messages';
 import { listOf, makeRegion, removeRegion, tidy, updateRegion, type Box, type LayoutSpec, type Region, type SketchKind } from '@visual-forge/spec';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +18,7 @@ export function regionLabel(r: Region): string {
   return { text: 'Text', kpi: 'Big number', shape: 'Shape', custom: 'Custom region' }[r.type];
 }
 
-export function Refine({ project, busy, save, mode, setMode, context, setFocus, openAsk }: Shared) {
+export function Refine({ project, busy, save, mode, setMode, context, setFocus, askOpen, openAsk }: Shared) {
   const [draft, setDraft] = useState<LayoutSpec>(project.spec);
   const [selected, setSelected] = useState<string>();
   const [theme, setTheme] = useState<ThemeName>('light');
@@ -73,7 +73,7 @@ export function Refine({ project, busy, save, mode, setMode, context, setFocus, 
       <section className="canvas-side">
         <div className="bar">
           <TabList size="small" appearance="subtle" selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as typeof mode)}>
-            <Tab value="design">Design</Tab>
+            <Tab value="design">Edit</Tab>
             <Tab value="report">Test</Tab>
           </TabList>
           <div className="grow" />
@@ -96,7 +96,7 @@ export function Refine({ project, busy, save, mode, setMode, context, setFocus, 
           <div className="stage">
             <div className="paper" style={paperStyle(draft.canvas)}>
               <Preview title="Preview" spec={draft} rows={rows} theme={theme} regionScript={project.regionScript} onErrors={setErrors} />
-              <BoxLayer label="Layout" items={draft.regions.map(r => ({ id: r.id, label: regionLabel(r), box: r.box }))} selected={selected}
+              <BoxLayer label="Layout" outlined items={draft.regions.map(r => ({ id: r.id, label: regionLabel(r), box: r.box }))} selected={selected}
                 onSelect={setSelected} onChange={(id, box, done) => { if (!locked) setBox(id, box, done); }} onDelete={id => { if (!locked) remove(id); }} />
             </div>
           </div>
@@ -105,6 +105,19 @@ export function Refine({ project, busy, save, mode, setMode, context, setFocus, 
         )}
         {project.sample.warning && <p className="problem">{project.sample.warning}</p>}
         {errors.map(e => <p key={e} className="problem" role="alert">{e}</p>)}
+        {mode === 'design' && (
+          <div className="refine-bar">
+            <span className="hint grow">
+              {project.moves ? `You changed ${project.moves === 1 ? 'one thing' : `${project.moves} things`} by hand. Refine from my moves finishes the layout from there.` : 'Drag things where you want them. Select one and pull a corner to resize it.'}
+            </span>
+            {project.agent.name && !askOpen && (
+              <>
+                <Button icon={<SparkleRegular />} appearance={project.moves ? 'primary' : 'secondary'} disabled={locked || !project.moves} onClick={() => openAsk({ action: 'moves' })}>Refine from my moves</Button>
+                <Button icon={<ChatHelpRegular />} disabled={locked} onClick={() => openAsk({ action: 'questions' })}>Refine with questions</Button>
+              </>
+            )}
+          </div>
+        )}
         {mode === 'report' && <p className="hint">Click a mark, drag across a chart, or use the bar chart and the list. They filter each other the way they will in Power BI.</p>}
 
       </section>

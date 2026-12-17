@@ -51,6 +51,33 @@ describe('Forge.resume', () => {
   });
 });
 
+describe('moves', () => {
+  const shift = async (forge: Forge, id: string, x: number) => {
+    const spec = await forge.spec();
+    await forge.save({ ...spec, regions: spec.regions.map(r => (r.id === id ? { ...r, box: { x, y: 0.3, w: 0.5, h: 0.5 } } : r)) });
+  };
+  const ids = async (forge: Forge) => { const m = await forge.moves(); return [m.moved.map(x => x.id), m.added]; };
+
+  it('count from the proposal that was accepted, and follow undo', async () => {
+    const forge = await Forge.create(dir, { name: 'M', fields: spec.fields });
+    await forge.store.write('candidates/1.spec.json', JSON.stringify(spec));
+    await forge.accept('candidates/1.spec.json');
+    expect(await ids(forge)).toEqual([[], []]);
+    await shift(forge, 'bars', 0.2);
+    await shift(forge, 'bars', 0.4);
+    expect((await forge.moves()).moved).toMatchObject([{ id: 'bars', what: 'the chart', from: spec.regions[1]!.box, to: { x: 0.4 } }]);
+    for (let i = 0; i < 2; i++) await forge.store.undo();
+    expect(await ids(forge)).toEqual([[], []]);
+  });
+  it('work for a visual from before they were tracked', async () => {
+    const forge = await Forge.create(dir, { name: 'Old', fields: spec.fields });
+    await forge.save(spec); // the old app did not note that this came from a proposal
+    expect(await ids(forge)).toEqual([[], []]);
+    await shift(forge, 'bars', 0.2);
+    expect(await ids(forge)).toEqual([['bars'], []]);
+  });
+});
+
 describe('finding visuals', () => {
   it('lists recent ones wherever they are, and skips what is gone', async () => {
     const library = join(dir, 'library');

@@ -14,6 +14,8 @@ interface Props {
   /** When set, dragging on the canvas draws a new box. */
   onDraw?(box: Box, direction: Direction): void;
   drawing?: boolean;
+  /** Shows where every box is, not only the one under the pointer. */
+  outlined?: boolean;
   label: string;
 }
 
@@ -22,7 +24,7 @@ type Handle = (typeof HANDLES)[number];
 interface Drag { id?: string; handle?: Handle; x: number; y: number; box: Box; moved: boolean; last?: Box }
 interface Guides { x?: number; y?: number }
 
-export function BoxLayer({ items, selected, onSelect, onChange, onDelete, onDraw, drawing, label }: Props) {
+export function BoxLayer({ items, selected, onSelect, onChange, onDelete, onDraw, drawing, outlined, label }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const [ghost, setGhost] = useState<Box>();
@@ -124,7 +126,7 @@ export function BoxLayer({ items, selected, onSelect, onChange, onDelete, onDraw
 
   const place = (b: Box) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` });
   return (
-    <div ref={layer} className={`boxes${drawing ? ' drawing' : ''}`} role="group" aria-label={label}
+    <div ref={layer} className={`boxes${drawing ? ' drawing' : ''}${outlined ? ' outlined' : ''}`} role="group" aria-label={label}
       onPointerDown={e => start(e)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => { drag.current = undefined; setGhost(undefined); setGuides({}); }}>
       {items.map(item => (
         <div key={item.id} className={`box${item.id === selected ? ' selected' : ''}`} style={place(item.box)} tabIndex={0} role="button"

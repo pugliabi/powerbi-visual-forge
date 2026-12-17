@@ -47,6 +47,6 @@ Make the chart they asked for. Then check its "Use something else" list against 
 
 ## Offering alternatives
 
-Two or three proposals should differ in the question they answer best or in how they are read, such as a ranking next to a trend. A change of colour is not an alternative. Put the one you would pick first. Its `rationale` says what the reader will see, not which features it uses. When they named a chart, the first proposal is that chart.
+Two or three proposals should differ in the question they answer best or in how they are read, such as a ranking next to a trend. A change of color is not an alternative. Put the one you would pick first. Its `rationale` says what the reader will see, not which features it uses. When they named a chart, the first proposal is that chart.
 
 Every proposal has to pass the standards of its own chart guide. Do not fill up the list with a form the guide warns about, such as a lollipop for each of 48 days. Two good proposals beat three.

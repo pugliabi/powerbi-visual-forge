@@ -20,6 +20,9 @@ export interface ProjectStore {
   undo(): Promise<LayoutSpec | undefined>;
   redo(): Promise<LayoutSpec | undefined>;
   history(): Promise<{ versions: number; canUndo: boolean; canRedo: boolean }>;
+  /** The numbers of the versions that undo steps through, the current one last. */
+  trail(): Promise<number[]>;
+  version(n: number): Promise<LayoutSpec | undefined>;
   /** Calls back when someone else changes spec.json. Returns a stop function. */
   watchSpec(onChange: (text: string) => void): () => void;
 
@@ -106,6 +109,12 @@ export class LocalFolderStore implements ProjectStore {
   async history() {
     const s = await this.stacks();
     return { versions: (await this.numbers()).length, canUndo: s.undo.length > 1, canRedo: s.redo.length > 0 };
+  }
+
+  async trail(): Promise<number[]> { return (await this.stacks()).undo; }
+  async version(n: number): Promise<LayoutSpec | undefined> {
+    const text = await this.readText(versionPath(n));
+    return text === undefined ? undefined : (JSON.parse(text) as LayoutSpec);
   }
 
   watchSpec(onChange: (text: string) => void): () => void {

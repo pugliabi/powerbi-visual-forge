@@ -17,9 +17,9 @@ names: bullet, bullet chart, bullet graph, target chart, goal, progress bar, gau
 - **Bar for the actual, a short dark line across it for the target.** Never two bars of the same kind side by side.
 - **Starts at zero**, because the bar is a length.
 - **The same unit and scale for every row.** When sizes differ a lot, show percent of target for all of them.
-- The target line must stay visible inside the bar, also in high contrast. Give it an outline in the background colour.
-- Colour the bar by met or missed only when that is the question, and name it in the text too.
-- Bands for poor, fair and good are optional: shades of one grey, three at most. Leave them out for readers who do not know this chart.
+- The target line must stay visible inside the bar, also in high contrast. Give it an outline in the background color.
+- Color the bar by met or missed only when that is the question, and name it in the text too.
+- Bands for poor, fair and good are optional: shades of one gray, three at most. Leave them out for readers who do not know this chart.
 - Say in the title or a caption what the line is. Not everyone has seen one.
 
 ## Spec
@@ -39,7 +39,7 @@ names: bullet, bullet chart, bullet graph, target chart, goal, progress bar, gau
       "id": "main", "type": "chart", "box": { "x": 0, "y": 0.22, "w": 1, "h": 0.78 }, "interactions": { "select": "point" },
       "vegaLite": {
         "transform": [{ "aggregate": [{ "op": "sum", "field": "actual", "as": "actual" }, { "op": "sum", "field": "target", "as": "target" }], "groupby": ["product"] }],
-        "encoding": { "y": { "field": "product", "type": "nominal", "title": null, "sort": { "field": "actual", "op": "sum", "order": "descending" }, "axis": { "ticks": false, "domain": false } } },
+        "encoding": { "y": { "field": "product", "type": "nominal", "title": null, "sort": { "field": "actual", "op": "max", "order": "descending" }, "axis": { "ticks": false, "domain": false } } },
         "layer": [
           { "mark": { "type": "bar", "height": { "band": 0.5 } }, "encoding": { "x": { "field": "actual", "type": "quantitative", "title": null, "axis": { "tickCount": 5 } } } },
           { "mark": { "type": "tick", "thickness": 4, "size": 28, "opacity": 1, "color": { "expr": "vfForeground" }, "stroke": { "expr": "vfBackground" }, "strokeWidth": 1 }, "encoding": { "x": { "field": "target", "type": "quantitative" } } }
@@ -49,7 +49,7 @@ names: bullet, bullet chart, bullet graph, target chart, goal, progress bar, gau
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Bar colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Bar color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

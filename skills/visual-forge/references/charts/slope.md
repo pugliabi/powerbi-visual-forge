@@ -21,7 +21,7 @@ names: slope chart, slopegraph, slope graph
 
 - **Time runs left to right.** The two moments are named above their side.
 - **Label both ends** with the name and the value, and drop the axis and legend.
-- **Grey first.** Colour only the direction, or the one line the story is about. A colour per name is noise here.
+- **Gray first.** Color only the direction, or the one line the story is about. A color per name is noise here.
 - One scale for both sides. It does not need to start at zero.
 - Leave room on both sides for the names. Long names need a wider visual.
 - When end labels collide, show fewer names. Moving labels away from their line makes them wrong.
@@ -65,7 +65,7 @@ names: slope chart, slopegraph, slope graph
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour of those that rose", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color of those that rose", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

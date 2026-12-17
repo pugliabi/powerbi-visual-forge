@@ -50,4 +50,4 @@ The region in `spec.json` is then `"type": "custom"` with `"module": "regions/na
 - It runs again from scratch, with `el` empty, on every data change and resize. Keep nothing between runs.
 - Size from `el`. Work out font and stroke sizes from the smaller side, and hide labels that do not fit.
 - Handle no rows, one row, nulls, zero totals and negative numbers without dividing by zero.
-- Colours come from `ctx.theme`. In high contrast use only `foreground` and `background`.
+- Colors come from `ctx.theme`. In high contrast use only `foreground` and `background`.

@@ -14,6 +14,7 @@
     "studio": "node apps/cli/src/main.ts studio",
     "install-app": "node scripts/install.ts",
     "uninstall-app": "node scripts/install.ts --remove",
+    "docs:media": "node scripts/record-docs.ts",
     "build:studio": "npm run build -w @visual-forge/studio",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",

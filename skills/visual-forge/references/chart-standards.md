@@ -1,5 +1,5 @@
 ---
-description: The rules every chart here follows, for scales, order, labels, colour and numbers. Read it before you make or judge any chart.
+description: The rules every chart here follows, for scales, order, labels, color and numbers. Read it before you make or judge any chart.
 ---
 # Chart standards
 
@@ -25,7 +25,7 @@ Report authors reuse a visual on data you will never see. So it must stay right 
 | Bars lying down, lollipop | 20 names |
 | Columns standing up | 12, with short names |
 | Lines in one chart | 4, then small multiples |
-| Colours for groups | 5 or 6, then "Other" |
+| Colors for groups | 5 or 6, then "Other" |
 | Pie | 5 parts |
 | Small multiples | 12 panels |
 
@@ -39,21 +39,21 @@ The sample data may have fewer names than the real data. If a field sounds long,
 - Short numbers: 12.9K, not 12,904. Percent for rates, with a `format` such as `"0%"`. A plus sign for differences.
 - Field names that people use: "Sales", not "Sum of sales_amt".
 
-## Colour
+## Color
 
-Colour does one job at a time:
+Color does one job at a time:
 
-| Job | Colours |
+| Job | Colors |
 |---|---|
-| Nothing, the names are on the axis | One colour |
-| Point at one thing | One accent, the rest grey |
-| Tell groups apart | Theme colours in their own order |
-| Show an amount, as in a heatmap | One colour, light to dark |
+| Nothing, the names are on the axis | One color |
+| Point at one thing | One accent, the rest gray |
+| Tell groups apart | Theme colors in their own order |
+| Show an amount, as in a heatmap | One color, light to dark |
 | Show good and bad | `good` and `bad`, plus a sign or a position |
 
 - **Do not shade bars by their own value.** The length already says it, and the shade looks like a second meaning.
-- Never colour alone: about one man in twelve cannot tell red from green, and high contrast mode has one colour. Add order, a label, a position or an outline.
-- Text has the text colour, also next to a coloured mark.
+- Never color alone: about one man in twelve cannot tell red from green, and high contrast mode has one color. Add order, a label, a position or an outline.
+- Text has the text color, also next to a colored mark.
 
 ## Titles
 
@@ -65,7 +65,7 @@ Teams that use IBCS expect: actual solid, plan as an outline, last year lighter,
 
 ## Draw it quietly
 
-Thin lines, light solid grid or none, no borders around marks, no shadows. A thin gap in the background colour separates touching marks. Dashes mean a target, an average or a forecast.
+Thin lines, light solid grid or none, no borders around marks, no shadows. A thin gap in the background color separates touching marks. Dashes mean a target, an average or a forecast.
 
 ## Where this comes from
 

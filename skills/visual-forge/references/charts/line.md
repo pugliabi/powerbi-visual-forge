@@ -1,5 +1,5 @@
 ---
-description: Change over time, with each line named at its end so nobody has to match colours to a legend.
+description: Change over time, with each line named at its end so nobody has to match colors to a legend.
 names: line chart, trend, time series, multi-line, multiline, spaghetti, over time
 ---
 # Line chart
@@ -10,7 +10,7 @@ names: line chart, trend, time series, multi-line, multiline, spaghetti, over ti
 ## Use something else
 
 - Fewer than about six moments: `column`.
-- More than four lines, or lines that keep crossing: small-multiples.md, or grey for all but one.
+- More than four lines, or lines that keep crossing: small-multiples.md, or gray for all but one.
 - Names instead of dates on the axis: never a line. It suggests a path between them that is not there. Use bars or a lollipop.
 - Two measures in different units: two charts under each other with the same dates. Two axes on one chart invent a link that is not in the data.
 
@@ -60,7 +60,7 @@ Dragging a range needs the plain `chart` form (`"mark": "line"` with a `brush`),
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

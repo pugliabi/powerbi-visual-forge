@@ -28,6 +28,7 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'vf-studio-'));
   forge = await Forge.create(dir, { name: 'Sales', fields: 'Date:date,Value:number,Series:text?' }, packager);
   const agent = fileURLToPath(new URL('../../packages/agent-bridge/test/fake-agent.mjs', import.meta.url));
+  process.env.VISUAL_FORGE_TRUST_PROJECTS = '1'; // the stand-in agent is a command in the project
   await writeFile(join(dir, 'forge.config.json'), JSON.stringify({ agent: { command: `"${process.execPath}" "${agent}" {prompt}` } }));
   studio = await startServer(forge);
   page = await openPage();
@@ -36,7 +37,7 @@ beforeAll(async () => {
   page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
   await page.goto(studio.url);
 });
-afterAll(async () => { delete process.env.FAKE_AGENT; await closeBrowser(); await studio.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5 }); });
+afterAll(async () => { delete process.env.FAKE_AGENT; delete process.env.VISUAL_FORGE_TRUST_PROJECTS; await closeBrowser(); await studio.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5 }); });
 
 const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
 async function say(text: string) {
@@ -110,7 +111,7 @@ it('cross-filters in the Test view', async () => {
   await report.locator('.slicer label', { hasText: 'Beta' }).click();
   await expect.poll(() => report.locator('.mark-line path').count()).toBe(1);
   await page.screenshot({ path: 'test-results/studio-test.png' });
-  await tab('Design');
+  await tab('Edit');
 });
 
 it('reloads when spec.json is edited by hand, and says so when the edit is broken', async () => {
@@ -171,6 +172,57 @@ it('has the agent look at a picture, and offers its fixes', async () => {
   await page.getByRole('button', { name: 'Only highlight' }).waitFor();
   const pictures = (await forge.store.list('.forge/tasks')).filter(p => p.endsWith('picture.png'));
   expect((await forge.store.readBytes(pictures.at(-1)!))!.length).toBeGreaterThan(10_000);
+});
+
+it('refines from what was moved by hand', async () => {
+  await tab('Refine');
+  const button = page.getByRole('button', { name: /^Refine from my moves/ });
+  await expect.poll(() => button.isDisabled()).toBe(true);
+  const chart = (await page.getByRole('button', { name: /^Line chart\. Arrow keys/ }).boundingBox())!;
+  await drag([chart.x + chart.width / 2, chart.y + chart.height / 2], [chart.x + chart.width / 2, chart.y + chart.height / 2 - 60]);
+  await page.getByText('You changed one thing by hand').waitFor();
+  const placed = (await spec()).regions.find((r: any) => r.type === 'chart').box;
+  await page.screenshot({ path: 'test-results/studio-edit.png' });
+  expect(await button.innerText()).toContain('(1)');
+  // With the chat closed the buttons are under the canvas.
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.locator('.refine-bar').getByRole('button', { name: 'Refine with questions' }).waitFor();
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  process.env.FAKE_AGENT = 'finish';
+  await button.click();
+  await page.getByText('I lined it up.').waitFor();
+  expect((await spec()).regions.find((r: any) => r.type === 'chart').box).toEqual(placed);
+  await expect.poll(() => button.isDisabled()).toBe(true); // moves count from here
+  await page.getByRole('button', { name: 'Undo this change' }).click();
+  await expect.poll(() => button.isDisabled()).toBe(false); // and come back with undo
+});
+
+it('refines with questions, one at a time', async () => {
+  process.env.FAKE_AGENT = 'questions';
+  await page.getByRole('button', { name: 'Refine with questions' }).click();
+  const card = page.locator('.questions');
+  await card.getByText('Question 1 of 3').waitFor();
+  await page.screenshot({ path: 'test-results/studio-questions.png' });
+  await card.getByRole('button', { name: 'The trend' }).click();
+  await card.getByRole('textbox', { name: 'Another answer' }).fill('The board');
+  await card.getByRole('button', { name: 'Next' }).click();
+  await card.getByRole('button', { name: 'Skip' }).click();
+  await card.getByText('Your answers').waitFor();
+  await card.getByRole('button', { name: 'Back' }).click();
+  await card.getByRole('button', { name: 'Back' }).click();
+  expect(await card.getByRole('textbox', { name: 'Another answer' }).inputValue()).toBe('The board');
+  await card.getByRole('button', { name: 'Next' }).click();
+  await card.getByRole('button', { name: 'Skip' }).click();
+  await page.screenshot({ path: 'test-results/studio-answers.png' });
+  expect(await card.getByRole('button', { name: 'Refine with these answers' }).evaluate(b => { const r = b.getBoundingClientRect(), box = b.closest('.turns')!.getBoundingClientRect(); return r.bottom <= box.bottom + 1; })).toBe(true);
+  process.env.FAKE_AGENT = 'answer';
+  await card.getByRole('button', { name: 'Refine with these answers' }).click();
+  await page.getByText('You said: Refine it with my answers:').waitFor();
+  const text = await page.locator('.turn.agent').last().innerText();
+  expect(text).toContain('What comes first? The trend');
+  expect(text).toContain('Who reads it? The board');
+  expect(text).not.toContain('colour');
+  expect(await card.count()).toBe(0);
 });
 
 it('keeps the message when the agent fails, and does not offer its own help for that', async () => {

@@ -37,6 +37,8 @@ h1, h2, h3 { margin: 0; }
 .boxes.drawing { cursor: crosshair; }
 .box { position: absolute; outline: 1px solid transparent; cursor: move; user-select: none; }
 .boxes.drawing .box { cursor: crosshair; }
+
+.boxes.outlined .box { outline: 1px dashed #11786566; }
 .box:hover { outline-color: #11786588; }
 .box:focus-visible, .box.selected { outline: 2px solid #117865; z-index: 2; }
 .box.ghost { outline: 2px dashed #117865; background: #11786514; pointer-events: none; z-index: 3; }
@@ -134,9 +136,17 @@ input[type=color] { width: 36px; height: 30px; padding: 2px; border: 1px solid v
 .turn p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; }
 .turn.user { align-self: flex-end; max-width: 90%; padding: 8px 12px; border-radius: 8px; background: var(--colorNeutralBackground3); }
 .turn .row { flex-wrap: wrap; }
+.actions { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--colorNeutralStroke2); }
+.actions button { justify-content: flex-start; }
 .composer { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--colorNeutralStroke2); }
 .composer.over { background: var(--colorBrandBackground2); }
 .about { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--colorNeutralForeground3); }
 .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .about img { height: 40px; max-width: 80px; object-fit: contain; border-radius: 4px; }
 .composer button { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+
+/* Refine with the assistant */
+.refine-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.refine-bar .hint { flex: 1 1 200px; }
+.questions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; padding: 12px; border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; }
+.questions > button { justify-content: flex-start; text-align: left; font-weight: 400; height: auto; min-height: 28px; }

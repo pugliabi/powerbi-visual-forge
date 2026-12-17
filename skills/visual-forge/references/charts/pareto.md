@@ -11,7 +11,7 @@ names: pareto, 80/20, 80 20, abc analysis, cumulative
 
 - **Bars sorted from large to small.** The chart has no meaning in another order.
 - The line is the **running share**, from 0 to 100%.
-- This is the one common chart with two axes that holds up, because the line is made from the bars. Give the right axis in percent and keep the line grey.
+- This is the one common chart with two axes that holds up, because the line is made from the bars. Give the right axis in percent and keep the line gray.
 - A dashed line at 80% is a help, not a law. Name it.
 - Put a long tail of small ones together, or the labels will not fit.
 
@@ -40,7 +40,7 @@ names: pareto, 80/20, 80 20, abc analysis, cumulative
           { "joinaggregate": [{ "op": "sum", "field": "sales", "as": "total" }] },
           { "calculate": "datum.running / datum.total", "as": "share" }
         ],
-        "encoding": { "x": { "field": "product", "type": "nominal", "title": null, "sort": { "field": "sales", "op": "sum", "order": "descending" }, "axis": { "labelAngle": 0, "ticks": false } } },
+        "encoding": { "x": { "field": "product", "type": "nominal", "title": null, "sort": { "field": "sales", "op": "max", "order": "descending" }, "axis": { "labelAngle": 0, "ticks": false } } },
         "layer": [
           { "mark": { "type": "bar", "cornerRadiusEnd": 2 }, "encoding": { "y": { "field": "sales", "type": "quantitative", "title": null, "axis": { "tickCount": 5, "grid": false } } } },
           {
@@ -58,7 +58,7 @@ names: pareto, 80/20, 80 20, abc analysis, cumulative
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

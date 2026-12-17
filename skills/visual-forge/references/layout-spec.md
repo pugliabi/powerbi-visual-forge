@@ -80,10 +80,10 @@ Every region has an `id`, a `type` and a `box`. Later regions draw on top of ear
 - A channel is `{ "field": "id" }` plus optional `title`, `format`, `aggregate` (`sum`, `avg`, `min`, `max`, `none`) and `sort` (`ascending`, `descending`, `value`, `-value`). Use `"sort": "-value"` on a bar chart's category to put the biggest first.
 - `label` writes a value beside each mark. On bars, columns and lollipops, a label for the measure replaces the value axis.
 - `tooltip` takes one channel or a list. Without it, the tooltip shows every field in the chart.
-- `color` on the chart (not in `encoding`) sets one fixed colour. Leave it out to follow the accent setting.
+- `color` on the chart (not in `encoding`) sets one fixed color. Leave it out to follow the accent setting.
 - `axes: false` hides axes, for sparklines. `legend: false` hides the legend. `stack: false` overlaps instead of stacking.
 - `interactions.select: "point"` lets a click cross-filter the report. Use it on every chart unless told otherwise.
-- `interactions.brush` adds drag to select a range. With `asFilter: true` it filters the whole report. The field on that axis must be a date or number category.
+- `interactions.brush` adds drag to select a range. It filters the whole report unless you set `asFilter: false`. The field on that axis must be a date or number category.
 
 Anything the chart object cannot express can be a full Vega-Lite spec instead of `chart`:
 
@@ -91,7 +91,9 @@ Anything the chart object cannot express can be a full Vega-Lite spec instead of
 { "id": "bars", "type": "chart", "box": {}, "vegaLite": { "layer": [] }, "interactions": { "select": "point" } }
 ```
 
-Leave out `data`, `width`, `height` and `$schema`. Use field ids as field names. For theme colours use `{ "expr": "vfForeground" }`, `vfBackground`, `vfMuted`, `vfAccent`, `vfGood` or `vfBad`. Rows that a `transform` sums up can still be clicked when they keep their category field. A `facet` without a `width` and `height` in its `spec` fills the region. Loading data from an address does not work.
+Leave out `data`, `width`, `height` and `$schema`. Use field ids as field names. For theme colors use `{ "expr": "vfForeground" }`, `vfBackground`, `vfMuted`, `vfAccent`, `vfGood` or `vfBad`. Rows that a `transform` sums up can still be clicked when they keep their category field. A `facet` without a `width` and `height` in its `spec` fills the region. Loading data from an address does not work.
+
+To sort names by a value in a `vegaLite` spec, sum the rows first with a `transform`, then write the sort once, in the `encoding` that all layers share: `"sort": { "field": "sales", "op": "max", "order": "descending" }`. With `"op": "sum"` or `"-x"`, Vega-Lite drops the sort when a layer has its own filter. Charts that stand side by side must all sort by the same field, or their rows do not line up.
 
 ### custom
 
@@ -101,9 +103,9 @@ Leave out `data`, `width`, `height` and `$schema`. Use field ids as field names.
 
 A TypeScript module in the project's `regions/` folder that draws with D3. Use it only when neither `chart` nor `vegaLite` can do the job.
 
-## Colours
+## Colors
 
-`{ "theme": "accent1" }` up to `accent8`, or `foreground`, `background`, `muted`, `good`, `bad`. These follow the report theme and high contrast mode. A hex value such as `"#FFB900"` is allowed, but only when the user asked for that colour. `{ "setting": "accent" }` uses the value of a colour setting.
+`{ "theme": "accent1" }` up to `accent8`, or `foreground`, `background`, `muted`, `good`, `bad`. These follow the report theme and high contrast mode. A hex value such as `"#FFB900"` is allowed, but only when the user asked for that color. `{ "setting": "accent" }` uses the value of a color setting.
 
 ## Settings
 
@@ -112,7 +114,7 @@ These become the format pane. Each has an `id`, `type`, `label` and `default`.
 | Type | Default | What it does |
 |---|---|---|
 | `toggle` | `true` | With `appliesTo`, shows or hides those regions |
-| `color` | `{ "theme": "accent1" }` | With `appliesTo`, colours those regions. Without it, it is the accent of the whole visual |
+| `color` | `{ "theme": "accent1" }` | With `appliesTo`, colors those regions. Without it, it is the accent of the whole visual |
 | `fontSize` | `11` | With `appliesTo`, sizes the text of those regions. Without it, it sizes chart and KPI labels |
 | `number` | `5` | Read by custom regions, or by `fontSize` through a reference |
 | `text` | `"Sales"` | Use it as `{{setting:id}}` in a text region or KPI label |

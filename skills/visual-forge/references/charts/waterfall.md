@@ -15,12 +15,12 @@ names: waterfall, bridge chart, cascade, flying bricks, profit bridge, walk char
 
 - All parts are positive and only their size matters: sorted bars, which share a baseline.
 - Several breakdowns side by side: stacked bars (part-to-whole.md). Waterfalls crowd each other.
-- Power BI has its own waterfall. Say so when it does the whole job. This one adds your order, labels and colours.
+- Power BI has its own waterfall. Say so when it does the whole job. This one adds your order, labels and colors.
 
 ## Standards
 
 - **Order:** gains first, then losses, each by size. Dates and process steps keep their own order.
-- **Three colours:** gain, loss and a neutral total. The colours mean good and bad, so swap them for costs.
+- **Three colors:** gain, loss and a neutral total. The colors mean good and bad, so swap them for costs.
 - **A label on every step**, with a sign. Floating blocks share no baseline, so nobody can read their height. With labels, drop the axis and grid.
 - **The total stands on zero** and is a full bar. Never cut it with a break mark. If the steps are tiny beside the total, leave the total out and show the steps.
 - Put small steps together as "Other", so labels fit without turning.

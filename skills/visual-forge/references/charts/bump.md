@@ -15,7 +15,7 @@ names: bump chart, rank over time, ranking over time, league table
 ## Standards
 
 - **First place at the top.**
-- Three to about ten names, and up to about a dozen periods. With more names, colour one or two and make the rest grey.
+- Three to about ten names, and up to about a dozen periods. With more names, color one or two and make the rest gray.
 - **Name the lines at the end**, no legend.
 - A dot per period with a line between, so the ranks can be counted.
 - Say how ties are handled when there are any. Here the order in the data decides.
@@ -56,7 +56,7 @@ names: bump chart, rank over time, ranking over time, league table
   ],
   "settings": [
     { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
-    { "id": "accent", "type": "color", "label": "Colour", "default": { "theme": "accent1" } },
+    { "id": "accent", "type": "color", "label": "Color", "default": { "theme": "accent1" } },
     { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
   ]
 }

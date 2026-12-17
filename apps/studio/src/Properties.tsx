@@ -52,7 +52,7 @@ export function VisualProperties({ spec, commit, onSelect }: { spec: LayoutSpec;
 
 const SETTING_KINDS: { type: Setting['type']; label: string; make(id: string): Setting }[] = [
   { type: 'toggle', label: 'Show or hide', make: id => ({ id, type: 'toggle', label: 'Show', default: true }) },
-  { type: 'color', label: 'Colour', make: id => ({ id, type: 'color', label: 'Colour', default: { theme: 'accent1' } }) },
+  { type: 'color', label: 'Color', make: id => ({ id, type: 'color', label: 'Color', default: { theme: 'accent1' } }) },
   { type: 'fontSize', label: 'Font size', make: id => ({ id, type: 'fontSize', label: 'Font size', default: 11, min: 6, max: 60 }) },
   { type: 'text', label: 'Text', make: id => ({ id, type: 'text', label: 'Text', default: '' }) },
   { type: 'number', label: 'Number', make: id => ({ id, type: 'number', label: 'Number', default: 0 }) },
@@ -161,7 +161,7 @@ function TextProps({ region: r, set, fields }: { region: TextRegion; set: Set; f
         <Pick label="Style" value={r.style?.role ?? 'body'} options={{ title: 'Title', subtitle: 'Subtitle', body: 'Body', caption: 'Caption' }} onChange={role => set(withStyle(r.style, { role: role as Style['role'] }))} />
         <AlignPick style={r.style} set={set} fallback="left" />
       </div>
-      <Labelled label="Colour"><ColorPick label="Colour" value={r.style?.color} onChange={color => set(withStyle(r.style, { color }))} auto /></Labelled>
+      <Labelled label="Color"><ColorPick label="Color" value={r.style?.color} onChange={color => set(withStyle(r.style, { color }))} auto /></Labelled>
     </>
   );
 }
@@ -179,7 +179,7 @@ function KpiProps({ region: r, set, fields }: { region: KpiRegion; set: Set; fie
       <Labelled label="Label"><Input value={r.label ?? ''} onChange={(_, d) => set({ label: d.value }, TYPING)} /></Labelled>
       <div className="pair">
         <AlignPick style={r.style} set={set} fallback="center" />
-        <Labelled label="Colour"><ColorPick label="Colour" value={r.style?.color} onChange={color => set(withStyle(r.style, { color }))} auto /></Labelled>
+        <Labelled label="Color"><ColorPick label="Color" value={r.style?.color} onChange={color => set(withStyle(r.style, { color }))} auto /></Labelled>
       </div>
     </>
   );
@@ -197,7 +197,7 @@ function ShapeProps({ region: r, set }: { region: ShapeRegion; set: Set }) {
   );
 }
 
-const CHANNELS = { x: 'Horizontal axis', y: 'Vertical axis', color: 'Colour by', size: 'Size', label: 'Labels' } as const;
+const CHANNELS = { x: 'Horizontal axis', y: 'Vertical axis', color: 'Color by', size: 'Size', label: 'Labels' } as const;
 type ChannelName = keyof typeof CHANNELS;
 
 function ChartProps({ chart, set, fields }: { chart: Chart; set: Set; fields: Field[] }) {
@@ -238,7 +238,7 @@ function ChartProps({ chart, set, fields }: { chart: Chart; set: Set; fields: Fi
         <Pick label="Order" value={enc[axis]!.sort ?? 'ascending'} options={{ '-value': 'Largest first', value: 'Smallest first', ascending: 'A to Z', descending: 'Z to A' }}
           onChange={sort => put({ encoding: { ...enc, [axis]: { ...enc[axis]!, sort: sort as Channel['sort'] } } })} />
       )}
-      <Labelled label="Colour"><ColorPick label="Colour" value={chart.color} onChange={color => put({ color })} auto /></Labelled>
+      <Labelled label="Color"><ColorPick label="Color" value={chart.color} onChange={color => put({ color })} auto /></Labelled>
       <div className="checks">
         {chart.mark !== 'arc' && <Checkbox label="Axes" checked={chart.axes !== false} onChange={(_, d) => put({ axes: d.checked ? undefined : false })} />}
         {enc.color && <Checkbox label="Legend" checked={chart.legend ?? chart.axes !== false} onChange={(_, d) => put({ legend: !!d.checked })} />}
@@ -290,7 +290,7 @@ function Pick({ label, value, options, onChange }: { label: string; value: strin
 }
 
 const AlignPick = ({ style, set, fallback }: { style?: Style; set: Set; fallback: string }) => (
-  <Pick label="Align" value={style?.align ?? fallback} options={{ left: 'Left', center: 'Centre', right: 'Right' }} onChange={align => set(withStyle(style, { align: align as Style['align'] }))} />
+  <Pick label="Align" value={style?.align ?? fallback} options={{ left: 'Left', center: 'Center', right: 'Right' }} onChange={align => set(withStyle(style, { align: align as Style['align'] }))} />
 );
 
 const THEME_COLORS: Record<ThemeColor, string> = {
@@ -298,7 +298,7 @@ const THEME_COLORS: Record<ThemeColor, string> = {
   foreground: 'Text', background: 'Background', muted: 'Muted', good: 'Good', bad: 'Bad',
 };
 
-/** Theme colours first. A fixed colour is there, but it will not follow the report theme. */
+/** Theme colors first. A fixed color is there, but it will not follow the report theme. */
 function ColorPick({ label, value, onChange, auto }: { label: string; value?: Color; onChange(c: Color | undefined): void; auto?: boolean }) {
   const key = value === undefined ? '' : typeof value === 'string' ? '#' : isSettingRef(value) ? `=${value.setting}` : value.theme;
   return (
@@ -307,9 +307,9 @@ function ColorPick({ label, value, onChange, auto }: { label: string; value?: Co
         {auto && <option value="">Automatic</option>}
         {isSettingRef(value) && <option value={key}>From setting "{value.setting}"</option>}
         {Object.entries(THEME_COLORS).map(([k, text]) => <option key={k} value={k}>{text}</option>)}
-        <option value="#">Fixed colour</option>
+        <option value="#">Fixed color</option>
       </Select>
-      {typeof value === 'string' && <input type="color" aria-label={`${label}, fixed colour`} value={value.length === 4 ? value.replace(/[^#]/g, '$&$&') : value} onChange={e => onChange(e.target.value)} />}
+      {typeof value === 'string' && <input type="color" aria-label={`${label}, fixed color`} value={value.length === 4 ? value.replace(/[^#]/g, '$&$&') : value} onChange={e => onChange(e.target.value)} />}
     </div>
   );
 }

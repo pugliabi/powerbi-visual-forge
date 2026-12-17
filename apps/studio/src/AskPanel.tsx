@@ -1,20 +1,28 @@
 import { Button, Subtitle2, Textarea, Tooltip } from '@fluentui/react-components';
-import { ArrowUndoRegular, ChatAddRegular, DismissRegular, EyeRegular, ImageAddRegular, SendRegular } from '@fluentui/react-icons';
+import { ArrowUndoRegular, ChatAddRegular, ChatHelpRegular, DismissRegular, EyeRegular, ImageAddRegular, SendRegular, SparkleRegular } from '@fluentui/react-icons';
 import { useEffect, useRef, useState } from 'react';
 import { api, type ChatEntry } from './api.ts';
 import type { Screen, Shared } from './App.tsx';
+import { Questions } from './Questions.tsx';
 import { TaskLog } from './TaskLog.tsx';
 
 /** Something another screen typed for the user. A new id means a new one. */
-export interface Seed { id: number; text: string; error?: string }
-const REVIEW = 'Check how it looks';
+export interface Seed { id: number; text?: string; error?: string; action?: Action }
+
+/** Things the assistant does at the press of a button, with what the conversation shows for them. */
+const ACTIONS = {
+  review: { says: 'Check how it looks', call: api.review },
+  moves: { says: 'Refine the layout from what I moved.', call: api.refineMoves },
+  questions: { says: 'Refine it with questions', call: api.questions },
+};
+export type Action = keyof typeof ACTIONS;
 interface Picture { name: string; data: string; url: string }
 
 const PICTURES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const HINTS: Record<Screen, { intro: string; example: string }> = {
   start: { intro: 'Describe the visual you want, add a picture of one, or ask which chart fits your data.', example: 'A line per region that I can drag across to filter the page' },
   candidates: { intro: 'Ask how these differ, or say what you would rather see.', example: 'Like the second one, but as bars' },
-  refine: { intro: 'Say what to change, or ask how something works. You can undo every change.', example: 'Put the total under the title' },
+  refine: { intro: 'Move things on the canvas and let the assistant finish, answer a few questions, or say what to change. You can undo every change.', example: 'Put the total under the title' },
   build: { intro: 'Ask about building, testing or sharing the visual, or about an error.', example: 'How do I add this to my own report?' },
 };
 
@@ -32,7 +40,8 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
 
   useEffect(() => {
     if (!seed) return;
-    setText(seed.text);
+    if (seed.action) { void act(seed.action); return; }
+    setText(seed.text ?? '');
     setAbout(seed.error);
     box.current?.focus();
   }, [seed]);
@@ -70,12 +79,12 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
     setAbout(undefined);
   };
 
-  const review = async () => {
-    setSent(REVIEW);
+  const act = async (action: Action) => {
+    setSent(ACTIONS[action].says);
     await run(async () => {
       const { flush } = context.current;
-      if (flush && !(await flush())) throw new Error('Your last change could not be saved, so it was not checked.');
-      const result = await api.review();
+      if (flush && !(await flush())) throw new Error('Your last change could not be saved, so nothing was sent.');
+      const result = await ACTIONS[action].call();
       if (!result.ok) throw new Error(result.error);
       return api.project();
     }, false);
@@ -86,6 +95,7 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
   const reply = (c: ChatEntry) => c === last && !busy && (
     <>
       {c.choices && <div className="row">{c.choices.map(choice => <Button key={choice} size="small" onClick={() => void send(choice)}>{choice}</Button>)}</div>}
+      {c.questions && <Questions key={chat.length} questions={c.questions} onDone={m => void send(m)} />}
       <div className="row">
         {c.did === 'changed' && c.version === history.versions && history.canUndo && !history.canRedo && (
           <Button size="small" icon={<ArrowUndoRegular />} onClick={() => void run(api.undo)}>Undo this change</Button>
@@ -114,6 +124,20 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
         {sent && <div className="turn user"><p>{sent}</p></div>}
         {busy === 'ask' && <TaskLog label={`${agent.name} is working on it`} log={log} />}
       </div>
+      {agent.name && (screen === 'refine' || screen === 'build') && (
+        <div className="actions" role="group" aria-label="Refine with the assistant">
+          {screen === 'refine' && (
+            <>
+              <Button icon={<SparkleRegular />} appearance={project.moves ? 'primary' : 'secondary'} disabled={!!busy || !project.moves} onClick={() => void act('moves')}>
+                Refine from my moves{project.moves ? ` (${project.moves})` : ''}
+              </Button>
+              {!project.moves && <span className="hint">Move or resize something on the canvas first.</span>}
+              <Button icon={<ChatHelpRegular />} disabled={!!busy} onClick={() => void act('questions')}>Refine with questions</Button>
+            </>
+          )}
+          <Button icon={<EyeRegular />} disabled={!!busy} onClick={() => void act('review')}>{ACTIONS.review.says}</Button>
+        </div>
+      )}
       <form className={`composer${over ? ' over' : ''}`} onSubmit={e => { e.preventDefault(); if (canSend) void send(); }}
         onDragOver={e => { e.preventDefault(); setOver(!!agent.name); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); if (agent.name) take(e.dataTransfer.files[0]); }}>
         {focus && <div className="about"><span>About: {focus.label}</span></div>}
@@ -127,11 +151,6 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
           <Tooltip content="Add a picture. You can also paste or drop one" relationship="label">
             <Button appearance="subtle" icon={<ImageAddRegular />} disabled={!agent.name} onClick={() => file.current!.click()} />
           </Tooltip>
-          {(screen === 'refine' || screen === 'build') && (
-            <Tooltip content="The assistant looks at a picture of your visual and says what to fix" relationship="description">
-              <Button appearance="subtle" icon={<EyeRegular />} disabled={!agent.name || !!busy} onClick={() => void review()}>{REVIEW}</Button>
-            </Tooltip>
-          )}
           <div className="grow" />
           <Button type="submit" appearance="primary" icon={<SendRegular />} disabled={!canSend}>Send</Button>
         </div>

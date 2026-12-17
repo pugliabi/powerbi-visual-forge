@@ -35,8 +35,9 @@ export interface Shared {
   run(work: () => Promise<Project | void>, askable?: boolean): Promise<boolean>;
   save(spec: LayoutSpec): Promise<boolean>;
   openSettings(): void;
-  /** Opens the Ask panel with something typed. The user sends it. */
+  /** Opens the Ask panel with something typed, which the user sends, or has it do one of its actions. */
   openAsk(seed?: Omit<Seed, 'id'>): void;
+  askOpen: boolean;
   /** What the screens know and the Ask panel sends along. Read when a message is sent. */
   context: RefObject<AskContext>;
   /** Keeps unfinished work, so the visual opens the way it was left. */
@@ -154,8 +155,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings, openAsk, context, keep, focus, setFocus, mode, setMode },
-    [project, log, busy, run, save, openSettings, openAsk, keep, focus, mode]);
+  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings, openAsk, askOpen, context, keep, focus, setFocus, mode, setMode },
+    [project, log, busy, run, save, openSettings, openAsk, askOpen, keep, focus, mode]);
   useEffect(() => { document.title = project ? `${project.forge.displayName} - Visual Forge` : 'Visual Forge'; }, [project]);
 
   return (
