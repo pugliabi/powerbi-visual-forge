@@ -1,5 +1,5 @@
 import type { Field } from '@visual-forge/spec';
-import { imageName, type AskTask } from './ask.ts';
+import { imageName, type AskTask, type ReviewTask } from './ask.ts';
 import type { Task } from './index.ts';
 
 const common = (dir: string) => `
@@ -21,7 +21,7 @@ const common = (dir: string) => `
 
 const fieldList = (fields: Field[]) => `\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\``;
 
-export function taskText(task: Exclude<Task, AskTask>, dir: string): string {
+export function taskText(task: Exclude<Task, AskTask | ReviewTask>, dir: string): string {
   switch (task.kind) {
     case 'propose': {
       const inputs = [

@@ -14,7 +14,7 @@ You need Windows and Node 22.18 or newer. In this folder, run:
 npm run install-app
 ```
 
-Then open **Visual Forge** from the Start menu. It lists your visuals, which live in `Visual Forge` in your home folder, and stops when you close its window.
+Then open **Visual Forge** from the Start menu. **Recent** lists the visuals you or your agent worked on, wherever they are. **Browse** opens any other folder. A visual opens the way you left it, with its unfinished sketch, its conversation and the same screen. New ones are saved in `Visual Forge` in your home folder. The app stops when you close its window.
 
 The installer also adds the `visual-forge` command, which works in any folder:
 
@@ -30,6 +30,8 @@ The first build installs Microsoft's visual tools into `~/.visual-forge`. After 
 ## Turn on the AI steps
 
 With an agent set up, the **Ask** panel is there on every screen. Describe a visual or show it a picture, ask which chart fits, say what to change, or press **Ask for help** when something fails. It answers, asks one question back, or makes a change you can undo. It never builds or publishes by itself.
+
+**Check how it looks** has the assistant look at a picture of your visual, also at half size, in a dark report and in high contrast. It says what to fix and offers the fixes as buttons.
 
 Open **Settings** (the gear), pick Claude Code, Codex or GitHub Copilot, and press **Check it works**. Or from the command line:
 
@@ -52,10 +54,13 @@ The choice is saved in `forge.config.json` in your home folder. Any other agent 
 ```
 visual-forge new "Sales by region" --fields "Date:date,Region:text,Sales:number"
 visual-forge studio sales-by-region
+visual-forge recent
 visual-forge propose --describe "a line per region I can drag across to filter the page"
 visual-forge propose --image idea.png
 visual-forge accept 1
 visual-forge ask "which chart would show who sells the most?" --step start
+visual-forge review
+visual-forge picture look.png
 visual-forge revise "put the total under the title"
 visual-forge region main "a gauge with a needle"
 visual-forge validate

@@ -13,7 +13,16 @@ function describe(a: AgentStatus): string {
 }
 
 /** Which agent does the AI steps, and whose account pays for it. Saved in the home folder, never with a key. */
-export function Settings({ onClose }: { onClose(): void }) {
+export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
+  // It stays mounted while closed, for the reason given in Browse.tsx.
+  return (
+    <Dialog open={open} onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
+      <DialogSurface><Body onClose={onClose} /></DialogSurface>
+    </Dialog>
+  );
+}
+
+function Body({ onClose }: { onClose(): void }) {
   const [saved, setSaved] = useState<AgentSettings>();
   const [choice, setChoice] = useState<AgentChoice>({ signIn: 'subscription' });
   const [working, setWorking] = useState<'check' | 'save'>();
@@ -46,53 +55,49 @@ export function Settings({ onClose }: { onClose(): void }) {
   };
 
   return (
-    <Dialog open onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
-      <DialogSurface>
-        <DialogBody>
-          <DialogTitle>Settings</DialogTitle>
-          <DialogContent className="settings-form">
-            {!saved && !result && <Spinner label="Looking for agents" />}
-            {saved && (
+    <DialogBody>
+      <DialogTitle>Settings</DialogTitle>
+      <DialogContent className="settings-form">
+        {!saved && !result && <Spinner label="Looking for agents" />}
+        {saved && (
+          <>
+            <Field label="Agent for the AI steps">
+              <RadioGroup value={choice.preset} onChange={(_, d) => change({ preset: d.value, model: d.value === saved.preset ? saved.model : undefined })}>
+                {saved.agents.map(a => (
+                  <Radio key={a.id} value={a.id} disabled={!a.version && a.id !== choice.preset}
+                    label={<span className="agent-choice">{a.label}<span className="hint">{describe(a)}</span></span>} />
+                ))}
+                {saved.command && <Radio value={OWN} label={<span className="agent-choice">Your own command<span className="hint">{saved.command}</span></span>} />}
+                <Radio value="none" label="None" />
+              </RadioGroup>
+            </Field>
+            {agent && (
               <>
-                <Field label="Agent for the AI steps">
-                  <RadioGroup value={choice.preset} onChange={(_, d) => change({ preset: d.value, model: d.value === saved.preset ? saved.model : undefined })}>
-                    {saved.agents.map(a => (
-                      <Radio key={a.id} value={a.id} disabled={!a.version && a.id !== choice.preset}
-                        label={<span className="agent-choice">{a.label}<span className="hint">{describe(a)}</span></span>} />
-                    ))}
-                    {saved.command && <Radio value={OWN} label={<span className="agent-choice">Your own command<span className="hint">{saved.command}</span></span>} />}
-                    <Radio value="none" label="None" />
+                <Field label="Sign in with">
+                  <RadioGroup value={choice.signIn} onChange={(_, d) => change({ signIn: d.value as SignIn })}>
+                    <Radio value="subscription" label={`Your ${agent.account}`} />
+                    <Radio value="api-key" label={<span className="agent-choice">{agent.key}<span className="hint">{agent.keySet ? 'Set on this computer' : 'Not set on this computer'}</span></span>} />
                   </RadioGroup>
                 </Field>
-                {agent && (
-                  <>
-                    <Field label="Sign in with">
-                      <RadioGroup value={choice.signIn} onChange={(_, d) => change({ signIn: d.value as SignIn })}>
-                        <Radio value="subscription" label={`Your ${agent.account}`} />
-                        <Radio value="api-key" label={<span className="agent-choice">{agent.key}<span className="hint">{agent.keySet ? 'Set on this computer' : 'Not set on this computer'}</span></span>} />
-                      </RadioGroup>
-                    </Field>
-                    {choice.signIn === 'subscription' && agent.version && !agent.signedIn && (
-                      <div className="row"><Button onClick={() => void api.signIn(agent.id).catch(fail)}>Sign in</Button><span className="hint">Opens {agent.label}'s own sign-in.</span></div>
-                    )}
-                    <Field label="Model" hint={`Leave empty to use ${agent.label}'s default.`}>
-                      <Input value={choice.model ?? ''} maxLength={80} onChange={(_, d) => change({ model: d.value })} />
-                    </Field>
-                  </>
+                {choice.signIn === 'subscription' && agent.version && !agent.signedIn && (
+                  <div className="row"><Button onClick={() => void api.signIn(agent.id).catch(fail)}>Sign in</Button><span className="hint">Opens {agent.label}'s own sign-in.</span></div>
                 )}
-                {saved.overridden && <MessageBar intent="warning" layout="multiline"><MessageBarBody>This visual has its own forge.config.json. An agent set there is used instead.</MessageBarBody></MessageBar>}
+                <Field label="Model" hint={`Leave empty to use ${agent.label}'s default.`}>
+                  <Input value={choice.model ?? ''} maxLength={80} onChange={(_, d) => change({ model: d.value })} />
+                </Field>
               </>
             )}
-            {working === 'check' && <Spinner size="tiny" label="Giving it a small task" />}
-            {result && <MessageBar intent={result.ok ? 'success' : 'error'} layout="multiline"><MessageBarBody className="pre">{result.text}</MessageBarBody></MessageBar>}
-          </DialogContent>
-          <DialogActions>
-            <Button disabled={!saved || !!working || choice.preset === 'none'} onClick={check}>Check it works</Button>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button appearance="primary" disabled={!saved || !!working} onClick={save}>Save</Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
+            {saved.overridden && <MessageBar intent="warning" layout="multiline"><MessageBarBody>This visual has its own forge.config.json. An agent set there is used instead.</MessageBarBody></MessageBar>}
+          </>
+        )}
+        {working === 'check' && <Spinner size="tiny" label="Giving it a small task" />}
+        {result && <MessageBar intent={result.ok ? 'success' : 'error'} layout="multiline"><MessageBarBody className="pre">{result.text}</MessageBarBody></MessageBar>}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={!saved || !!working || choice.preset === 'none'} onClick={check}>Check it works</Button>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button appearance="primary" disabled={!saved || !!working} onClick={save}>Save</Button>
+      </DialogActions>
+    </DialogBody>
   );
 }

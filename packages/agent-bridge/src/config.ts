@@ -43,7 +43,8 @@ export const PRESETS: Record<string, Preset> = {
   },
   codex: {
     label: 'Codex', program: 'codex', account: 'ChatGPT account', login: 'codex login', keys: ['CODEX_API_KEY'],
-    command: 'codex exec --sandbox workspace-write --skip-git-repo-check {prompt}',
+    // Without the temp folders: the project is all it needs, and on Windows a project inside one of them breaks Codex's sandbox.
+    command: 'codex exec --sandbox workspace-write -c sandbox_workspace_write.exclude_tmpdir_env_var=true -c sandbox_workspace_write.exclude_slash_tmp=true --skip-git-repo-check {prompt}',
   },
   copilot: {
     label: 'GitHub Copilot', program: 'copilot', account: 'GitHub account', login: 'copilot login', keys: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'],

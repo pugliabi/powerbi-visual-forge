@@ -101,6 +101,14 @@ my-visual/
 
 All reads and writes go through `ProjectStore`. Nothing else touches disk. `LocalFolderStore` is the only implementation in version 1.
 
+### Going on with a visual
+
+`spec.json` is written when a project is created and on every change, so any project can be opened again by the studio, the command line or an agent.
+
+- **Home screen:** Recent lists the projects in `~/Visual Forge` and every project the studio or the command line opened or created elsewhere, the last one touched first. `~/.visual-forge/recent.json` holds the paths. Browse opens any folder.
+- **As it was left:** `.forge/draft.json` keeps what is not in the layout yet: the sketch, a changed field list and the screen. `.forge/chat.json` keeps the conversation.
+- **Whatever is there:** a folder with only a `spec.json` becomes a project. When `spec.json` is missing or cannot be read, the last good version from `history/` comes back and the broken text is kept as `spec.broken.json`. The studio says so.
+
 ## 5. The layout spec
 
 The layout spec is the contract between the person, the agent, the preview and the build. It is JSON, validated by a published JSON Schema (`packages/spec/layout-spec.v1.schema.json`).
@@ -254,19 +262,28 @@ The studio never calls a model API. It runs the user's own agent as a command.
 | `propose` | description, image, or rough sketch, plus the field list | Two or three candidate specs, each with a one-line `rationale` |
 | `revise` | current spec, the user's canvas edits, an instruction in words | A new spec |
 | `custom-region` | spec, region id, an instruction | A module in `regions/` and an updated spec |
+| `review` | a picture of the visual in four views, the spec | A reply with problems and offered fixes |
 | `ask` | a message, plus what the studio knows (below) | A reply, and at most one of: a new spec, or two or three candidates |
 
 ### The Ask panel
 
-One conversation, on every screen, through the `ask` task. The studio uses only this task; `propose`, `revise` and `custom-region` stay for the command line.
+One conversation, on every screen, through the `ask` task. The studio uses only this task and `review`; `propose`, `revise` and `custom-region` stay for the command line.
 
 - **What the agent gets:** the screen, the message, the last 12 turns, the fields, the selected region, the sketch or picture, the proposals on screen, the layout's problems, and the error when the user pressed "Ask for help".
-- **What it answers with:** `forge-reply.json` holds the text, short answers to offer with a question, and a button to offer (the test report, or Build and test). The studio moves nothing forward by itself. The file sits in the project folder for the length of the task, because Codex cannot reliably create files in `.forge`.
+- **What it answers with:** `forge-reply.json` holds the text, short answers to offer with a question, and a button to offer (the test report, or Build and test). The studio moves nothing forward by itself. The file sits in the project folder for the length of the task.
 - **What it may change:** on Start and "Did you mean this?" only `candidates/`. Later, `spec.json` or `candidates/`, and new files in `regions/`. It may not overwrite a region module, so undo always works.
 - **Guides:** `skills/visual-forge/references/` has one short guide per topic: understanding the request, choosing a chart, editing the layout, clicks and filters, custom drawing, fixing Power BI problems. The bridge names the ones for the moment and lists the rest. They are plain files, so every agent can read them, and the skill uses the same ones.
 - **Memory:** `.forge/chat.json`, at most 100 entries.
 
-Left for later: a reviewer that looks at a picture of the visual, suggestion cards that need no AI, and a guide for replacing R and Python visuals.
+### The reviewer
+
+**Check how it looks** runs the `review` task. It changes nothing.
+
+- **The picture:** `packages/fake-host/src/snapshot.ts` opens the same sandboxed preview frame in the Edge or Chrome that is already installed, without a window and without network. One sheet shows the visual as designed, at half size, in a dark report and in high contrast. `visual-forge picture` saves it without an agent.
+- **Fresh eyes:** the agent gets the picture, the layout and the guide `reviewing-the-look.md`. It does not get the conversation, so it judges what is there and not what was meant.
+- **The answer:** a verdict, up to four problems, and fixes to press. A pressed fix goes to the `ask` task as the next message.
+
+Left for later: suggestion cards that need no AI, and a guide for replacing R and Python visuals.
 
 ### Configuration
 
@@ -344,12 +361,15 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 
 | Command | Does |
 |---|---|
-| `visual-forge app [folder]` | Opens the studio on a home screen that lists, creates and switches between the visuals in a folder (default `~/Visual Forge`). Runs in its own window and stops when that closes |
+| `visual-forge app [folder]` | Opens the studio on its home screen (section 4). New visuals go in the folder (default `~/Visual Forge`). Runs in its own window and stops when that closes |
 | `visual-forge studio [dir]` | Starts the local server and opens the studio |
+| `visual-forge recent` | Lists the visuals worked on lately, wherever they are |
 | `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder |
 | `visual-forge propose --describe "<text>" \| --image <file> \| --sketch <file>` | Runs the `propose` task |
 | `visual-forge accept <n>` | Makes proposal n the current spec |
 | `visual-forge ask "<message>" [--step <screen>] [--image <file>]` | Runs the `ask` task, as the Ask panel does |
+| `visual-forge picture [file.png]` | Saves a picture of the visual in four views. Needs no agent |
+| `visual-forge review` | Runs the `review` task |
 | `visual-forge revise "<instruction>"` | Runs the `revise` task on the current spec |
 | `visual-forge region <id> "<instruction>"` | Runs the `custom-region` task |
 | `visual-forge validate` | Runs gates 1 to 5 |
@@ -450,6 +470,7 @@ Unknowns, each with a fallback. Results are from 2026-12-16, with Power BI Deskt
 | A semantic model with inline rows refreshes through the API without credentials | **Passed** in Desktop and in the service | Ship the dummy data as a calculated table |
 | `pbiviz package` build time with a shared dependency folder (target: under 30 seconds after the first build) | **Passed.** 5 to 9 seconds. The first build took about 20 to 25 | Accept slower builds; show progress |
 | Headless command lines for each agent preset | **Claude Code passed** for `propose` (text and image) and `custom-region`. **Codex passed** for `propose` with `model` set (the model in the local Codex settings was refused for a ChatGPT account). **GitHub Copilot not confirmed:** it starts and is signed in, but the account's Copilot policy denies the CLI | Document the custom command form for that agent |
+| The installed Edge can take a picture of the visual in the background | **Passed.** About a second. Sandboxed frames must share the page's process (`IsolateSandboxedIframes` off), or views are missing from the picture | Say that a picture needs Edge or Chrome |
 | A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Not run | Use a build service for the workload |
 
 **The catch with selections.** Power BI ignores every selection from a visual that declares a `general.filter` property, and the brush needs that property. A categorical mapping would not change this. So the builder declares the property only when a chart has a filtering brush (or a custom region calls `applyRangeFilter`), and in those visuals the adapter sends clicks through the filter API too, as a tuple filter beside the range. Such a click filters other visuals where a selection would highlight them, and it is saved with the report, like a slicer.

@@ -4,14 +4,34 @@ import { basename, resolve } from 'node:path';
 import { loadAgent, runTask, type Agent, type Candidate, type Reply, type Step, type Task, type TaskResult } from '@visual-forge/agent-bridge';
 import { BuildError, buildVisual, bundleRegions, lintRegion, PbivizCliPackager, validateAll, type ForgeFile, type Log, type Packager } from '@visual-forge/builder';
 import { generateRows, rowsFromCsv } from '@visual-forge/dummy-data';
+import { snapshot } from '@visual-forge/fake-host/snapshot';
 import { parseFields, relaxUnusedFields, sketchToSpec, starterSpec, toId, type Field, type Issue, type LayoutSpec, type Row, type Sketch } from '@visual-forge/spec';
-import { LocalFolderStore, toJson, type ProjectStore } from '@visual-forge/store';
+import { LocalFolderStore, readProject, toJson, type ProjectStore } from '@visual-forge/store';
 import { generateTestProject, openInDesktop, PROJECT, publishTest, type FileMap, type Published } from '@visual-forge/test-publisher';
 
 export const DEFAULT_FIELDS = 'Date:date,Value:number,Series:text?';
 
 /** A folder-safe version of a visual's name. */
 export const folderName = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'visual';
+
+const IGNORE = '.forge/\ndist/\ntest/\n';
+const DRAFT = '.forge/draft.json';
+export interface Draft {
+  fields?: Field[];
+  /** The layout's fields, as text, when `fields` was typed. Once those change, `fields` is out of date. */
+  fieldsFrom?: string;
+  shapes?: Sketch['shapes'];
+  screen?: Step;
+}
+
+function newForgeFile(displayName: string, options: { author?: string; email?: string } = {}): ForgeFile {
+  const name = folderName(displayName);
+  return {
+    // The GUID is fixed for life. Power BI uses it to tell visuals apart.
+    formatVersion: 1, name, displayName, guid: `${toId(name)}${randomUUID().replaceAll('-', '').toUpperCase()}`, version: '1.0.0.0', description: '', supportUrl: 'https://example.com/support',
+    author: { name: options.author ?? 'Visual Forge', email: options.email ?? 'noreply@example.com' },
+  };
+}
 
 export class Forge {
   readonly store: ProjectStore;
@@ -21,7 +41,7 @@ export class Forge {
   static async open(dir: string, packager?: Packager): Promise<Forge> {
     const forge = new Forge(new LocalFolderStore(dir), packager);
     if (!(await forge.store.readText('forge.json'))) {
-      throw new Error(`${resolve(dir)} is not a Visual Forge project. Create one with: visual-forge new <name>`);
+      throw new Error(`${resolve(dir)} is not a Visual Forge project. Create one with: visual-forge new <name>${(await readProject(resolve(dir))) ? `. It does hold a layout, and this makes it a project: visual-forge studio "${dir}"` : ''}`);
     }
     return forge;
   }
@@ -30,21 +50,56 @@ export class Forge {
     const store = new LocalFolderStore(dir);
     if (await store.readText('forge.json')) throw new Error(`${resolve(dir)} already holds a Visual Forge project.`);
     const displayName = (options.name ?? basename(resolve(dir))).trim();
-    const name = folderName(displayName);
     const fields = typeof options.fields === 'object' ? options.fields : parseFields(options.fields || DEFAULT_FIELDS);
-    // The GUID is fixed for life. Power BI uses it to tell visuals apart.
-    const forgeFile: ForgeFile = {
-      formatVersion: 1, name, displayName, guid: `${toId(name)}${randomUUID().replaceAll('-', '').toUpperCase()}`, version: '1.0.0.0', description: '', supportUrl: 'https://example.com/support',
-      author: { name: options.author ?? 'Visual Forge', email: options.email ?? 'noreply@example.com' },
-    };
+    const forgeFile = newForgeFile(displayName, options);
     const spec = starterSpec(displayName, fields);
     const problems = await validateAll(spec, {});
     if (problems.length) throw new Error(problems.map(p => p.message).join('; '));
     await store.write('forge.json', toJson(forgeFile));
-    await store.write('.gitignore', '.forge/\ndist/\ntest/\n');
+    await store.write('.gitignore', IGNORE);
     await store.saveSpec(spec);
     return new Forge(store, packager);
   }
+
+  /**
+   * Opens whatever work is in a folder so it can go on. A layout on its own becomes a project, and a missing or broken
+   * layout comes back from the history. `note` says what was repaired.
+   */
+  static async resume(dir: string, packager?: Packager): Promise<{ forge: Forge; note?: string }> {
+    const found = await readProject(resolve(dir));
+    if (!found) throw new Error(`There is no visual in ${resolve(dir)}. A visual is a folder with forge.json or spec.json in it.`);
+    const forge = new Forge(new LocalFolderStore(dir), packager);
+    const { store } = forge;
+    const notes: string[] = [];
+    if (!(await store.readText('forge.json'))) {
+      await store.write('forge.json', toJson(newForgeFile(found.displayName)));
+      if (!(await store.readText('.gitignore'))) await store.write('.gitignore', IGNORE);
+      notes.push('This folder held only a layout, so it was made into a project.');
+    }
+    const usable = async (text: string | undefined) => {
+      try {
+        const spec = JSON.parse(text!) as LayoutSpec;
+        return (await forge.validate(spec)).some(i => i.gate === 'schema') ? undefined : spec;
+      } catch { return undefined; }
+    };
+    const text = await store.readText('spec.json');
+    const current = await usable(text);
+    if (!current) {
+      let last: LayoutSpec | undefined;
+      for (const path of (await store.list('history')).sort().reverse()) if ((last = await usable(await store.readText(path)))) break;
+      if (text?.trim()) await store.write('spec.broken.json', text);
+      await store.saveSpec(last ?? starterSpec(found.displayName, parseFields(DEFAULT_FIELDS)));
+      notes.push(text?.trim() ? 'The layout could not be read. It is kept as spec.broken.json.' : 'The layout was missing.',
+        last ? 'The last good version is back.' : 'There was no earlier version, so this is a new start.');
+    } else if (!(await store.history()).versions) await store.saveSpec(current);
+    return { forge, note: notes.join(' ') || undefined };
+  }
+
+  /** What is on screen but not in the layout yet: the sketch, the field list and the screen itself. */
+  async draft(): Promise<Draft | undefined> {
+    try { return (JSON.parse((await this.store.readText(DRAFT)) ?? 'null') as Draft | null) ?? undefined; } catch { return undefined; }
+  }
+  saveDraft(draft: Draft): Promise<void> { return this.store.write(DRAFT, toJson(draft)); }
 
   async info(): Promise<ForgeFile> {
     const text = await this.store.readText('forge.json');
@@ -170,12 +225,31 @@ export class Forge {
 
     if (result.spec) await this.store.saveSpec(result.spec);
     const did = result.spec ? 'changed' : result.candidates.length ? 'proposed' : undefined;
-    const entries: ChatEntry[] = [
+    await this.remember(
       { role: 'user', text: message, ...(picture ? { picture } : {}) },
       { role: 'agent', ...result.reply!, ...(did ? { did } : {}), ...(result.spec ? { version: (await this.store.history()).versions } : {}) },
-    ];
-    await this.store.write(CHAT, toJson([...chat, ...entries].slice(-100)));
+    );
     return result;
+  }
+
+  /** A picture of the visual in four views. Needs no agent. */
+  async picture(): Promise<Uint8Array> {
+    const [spec, issues] = [await this.spec(), await this.validate()];
+    if (issues.length) throw new Error(`The layout has a problem, so there is nothing to look at yet. ${issues[0]!.path}: ${issues[0]!.message}`);
+    return snapshot({ spec, rows: (await this.rows(spec)).rows, regionScript: await this.regionScript() });
+  }
+
+  /** Has the agent look at a picture of the visual and say what to fix. It changes nothing. */
+  async review(log: Log = () => {}): Promise<TaskResult> {
+    if (!(await this.agent())) throw new Error(NO_AGENT);
+    log('Taking a picture of the visual');
+    const result = await this.task({ kind: 'review', picture: await this.picture() }, log);
+    if (result.ok) await this.remember({ role: 'user', text: REVIEW }, { role: 'agent', ...result.reply! });
+    return result;
+  }
+
+  private async remember(...entries: ChatEntry[]): Promise<void> {
+    await this.store.write(CHAT, toJson([...(await this.chat()), ...entries].slice(-100)));
   }
 
   async candidates(): Promise<Candidate[]> {
@@ -275,6 +349,7 @@ export interface ChatEntry extends Reply {
   /** How many versions there were after the change. While that is still so, undo takes back exactly this. */
   version?: number;
 }
+export const REVIEW = 'Check how it looks';
 const CHAT = '.forge/chat.json';
 /** How many earlier messages the agent sees. */
 const TURNS = 12;

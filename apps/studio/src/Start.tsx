@@ -4,7 +4,7 @@ import {
   DataScatterRegular, DeleteRegular, NumberSymbolSquareRegular, RectangleLandscapeRegular, SubtractRegular, TextFontRegular, TextTRegular, type FluentIcon,
 } from '@fluentui/react-icons';
 import { fieldListProblem, toId, type Field, type Sketch, type SketchKind, type SketchShape } from '@visual-forge/spec';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from './api.ts';
 import type { Shared } from './App.tsx';
 import { BoxLayer } from './BoxLayer.tsx';
@@ -28,12 +28,18 @@ export const TOOLS: { kind: SketchKind; label: string; icon: FluentIcon }[] = [
 export const paperStyle = (c: { width: number; height: number }) => ({ aspectRatio: `${c.width} / ${c.height}`, '--ratio': c.width / c.height }) as CSSProperties;
 const labelOf = (kind: SketchKind) => TOOLS.find(t => t.kind === kind)!.label.replace(/ \(.*/, '');
 
-export function Start({ project, busy, go, run, context, openAsk }: Shared) {
-  const [fields, setFields] = useState<Field[]>(project.spec.fields);
-  const [shapes, setShapes] = useState<SketchShape[]>([]);
+export function Start({ project, busy, go, run, context, keep, openAsk }: Shared) {
+  const saved = JSON.stringify(project.spec.fields);
+  const { draft } = project;
+  const [fields, setFields] = useState<Field[]>(draft?.fields && draft.fieldsFrom === saved ? draft.fields : project.spec.fields);
+  const [shapes, setShapes] = useState<SketchShape[]>(draft?.shapes ?? []);
   const [tool, setTool] = useState<SketchKind | undefined>('line');
   const [selected, setSelected] = useState<string>();
-  useEffect(() => setFields(project.spec.fields), [project.spec.fields]);
+  // New fields in the layout win. The same ones again do not, or every refresh would undo what is being typed.
+  const from = useRef(saved);
+  useEffect(() => { if (from.current !== saved) { from.current = saved; setFields(JSON.parse(saved) as Field[]); } }, [saved]);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) first.current = false; else keep({ fields, fieldsFrom: from.current, shapes }); }, [fields, shapes, keep]);
 
   const problem = fieldListProblem(fields);
   const sketch: Sketch = { canvas: project.spec.canvas, shapes };

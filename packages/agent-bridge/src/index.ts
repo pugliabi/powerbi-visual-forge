@@ -3,11 +3,11 @@ import { readdir, readFile } from 'node:fs/promises';
 import type { Field, Issue, LayoutSpec, Sketch } from '@visual-forge/spec';
 import { formatIssues } from '@visual-forge/spec/validate';
 import type { Agent } from './config.ts';
-import { askText, imageName, readReply, REPLY, type AskTask, type Guide, type Reply } from './ask.ts';
+import { askText, imageName, readReply, REPLY, reviewText, type AskTask, type Guide, type Reply, type ReviewTask } from './ask.ts';
 import { taskText } from './prompts.ts';
 import { runAgent } from './run.ts';
 
-export { STEPS, type AskTask, type Reply, type Step, type Turn } from './ask.ts';
+export { STEPS, type AskTask, type Reply, type ReviewTask, type Step, type Turn } from './ask.ts';
 export * from './config.ts';
 export * from './status.ts';
 
@@ -24,7 +24,8 @@ export type Task =
   | { kind: 'propose'; fields: Field[]; description?: string; image?: { name: string; bytes: Uint8Array }; sketch?: Sketch }
   | { kind: 'revise'; instruction: string }
   | { kind: 'custom-region'; regionId: string; instruction: string; module: string }
-  | AskTask;
+  | AskTask
+  | ReviewTask;
 
 export interface Candidate { path: string; spec: LayoutSpec }
 export interface TaskResult {
@@ -100,9 +101,15 @@ export async function runTask(files: TaskFiles, agent: Agent, task: Task, option
 
 const CANDIDATE = /^candidates\/[^/]+\.spec\.json$/;
 const outputs = (task: Task): RegExp[] =>
-  task.kind === 'ask' ? [CANDIDATE, /^forge-reply\.json$/, /^spec\.json$/, /^regions\/[\w-]+\.ts$/] : task.kind === 'propose' ? [CANDIDATE] : task.kind === 'revise' ? [/^spec\.json$/] : [/^spec\.json$/, new RegExp(`^${task.module.replace(/[.]/g, '\\.')}$`)];
+  task.kind === 'review' ? [/^forge-reply\.json$/] : task.kind === 'ask' ? [CANDIDATE, /^forge-reply\.json$/, /^spec\.json$/, /^regions\/[\w-]+\.ts$/] : task.kind === 'propose' ? [CANDIDATE] : task.kind === 'revise' ? [/^spec\.json$/] : [/^spec\.json$/, new RegExp(`^${task.module.replace(/[.]/g, '\\.')}$`)];
 
 async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<void> {
+  if (task.kind === 'review') {
+    await files.write(`${dir}/task.md`, reviewText(dir));
+    await files.write(`${dir}/picture.png`, task.picture);
+    await files.write(`${dir}/guides/reviewing-the-look.md`, await readFile(new URL('skills/visual-forge/references/reviewing-the-look.md', repo), 'utf8'));
+    return;
+  }
   if (task.kind !== 'ask') await files.write(`${dir}/task.md`, taskText(task, dir));
   if (task.kind === 'propose') {
     if (task.description) await files.write(`${dir}/description.txt`, task.description);
@@ -162,6 +169,13 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
   };
   if (task.kind === 'propose') return proposals(task.fields);
 
+  if (task.kind === 'review') {
+    const answer = readReply(await files.readText(REPLY));
+    await files.remove(REPLY);
+    if ('problem' in answer) return answer.problem;
+    result.reply = answer.reply;
+    return '';
+  }
   if (task.kind === 'ask') {
     const answer = readReply(await files.readText(REPLY));
     await files.remove(REPLY); // an old one must not pass for the next answer

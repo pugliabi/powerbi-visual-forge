@@ -132,6 +132,16 @@ describe('ask', () => {
     expect(r).toMatchObject({ ok: true, attempts: 2, spec: { regions: [{ module: 'regions/dots2.ts' }, ...spec.regions.slice(1).map(() => ({}))] } });
     expect((await store.list('regions')).sort()).toEqual(['regions/dots.ts', 'regions/dots2.ts']);
   });
+  it('reviews a picture without the conversation, and may not change the layout', async () => {
+    const review: Task = { kind: 'review', picture: new Uint8Array([1, 2, 3]) };
+    expect(await run('question', review)).toMatchObject({ ok: true, reply: { choices: ['Yes, the page', 'Only highlight'] } });
+    expect(await file('task.md')).toContain('picture.png');
+    expect(await file('guides/reviewing-the-look.md')).toContain('High contrast');
+    expect(await file('conversation.md')).toBeUndefined();
+    const r = await run('change', review);
+    expect(r.warnings.join()).toContain('spec.json');
+    expect(await store.readSpec()).toEqual(spec);
+  });
   it('checks the reply', () => {
     for (const bad of [undefined, '{', '{}', '{"text":" "}', '{"text":"a","choices":"b"}', JSON.stringify({ text: 'a', choices: ['1', '2', '3', '4', '5'] }), 'null']) expect(readReply(bad)).toHaveProperty('problem');
     expect(readReply('{"text":" a ","next":"rm","choices":[]}')).toEqual({ reply: { text: 'a' } });

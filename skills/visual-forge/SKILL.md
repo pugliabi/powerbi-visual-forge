@@ -16,8 +16,9 @@ Run commands as `node <repo>/apps/cli/src/main.ts <command>`, or `visual-forge <
 2. **Write `spec.json`.** Read [references/layout-spec.md](references/layout-spec.md) first. It covers every region type and setting. `packages/spec/layout-spec.v1.schema.json` is the schema and `examples/` has three complete specs.
 3. **Check it.** `visual-forge validate`. Each problem names the gate and the path. Fix and repeat until it passes.
 4. **Show it.** `visual-forge studio` opens a live preview with a pretend report, where clicks and brushes filter other charts. It reloads when you save `spec.json`. Ask the user to look before you build.
-5. **Build it.** `visual-forge build` writes `dist/<name>.pbiviz`. The first build installs Microsoft's visual tools once.
-6. **Try it in Power BI.** `visual-forge test --desktop` opens a real report with the visual, a chart and a slicer on dummy data.
+5. **Look at it yourself.** `visual-forge picture look.png` saves one picture with four views. Open it, compare it with [reviewing-the-look.md](references/reviewing-the-look.md), and fix what is wrong before you go on.
+6. **Build it.** `visual-forge build` writes `dist/<name>.pbiviz`. The first build installs Microsoft's visual tools once.
+7. **Try it in Power BI.** `visual-forge test --desktop` opens a real report with the visual, a chart and a slicer on dummy data.
 
 ## Guides
 
@@ -31,6 +32,10 @@ Read the one that fits before you act.
 | Selecting, cross-filtering, dragging a range | [clicks-and-filters.md](references/clicks-and-filters.md) |
 | Drawing what charts cannot | [custom-drawing.md](references/custom-drawing.md) |
 | A build, Desktop or workspace problem | [fixing-power-bi-problems.md](references/fixing-power-bi-problems.md) |
+
+## Going on with earlier work
+
+`visual-forge recent` lists the visuals worked on lately, with their folders. Always start a visual with `visual-forge new`, so the user finds it under Recent in the app and can go on there. Leave `spec.json` valid when you stop.
 
 Stop and ask when the user has not said which fields the visual takes. Everything else has a sensible default you can show and change.
 
@@ -60,4 +65,4 @@ Try these in order.
 
 ## Report honestly
 
-Say what you ran and what it returned. `validate` passing means the spec is well formed. It does not mean the visual looks right, so get the user to look at the preview.
+Say what you ran and what it returned. `validate` passing means the spec is well formed. It does not mean the visual looks right. Look at the picture, and get the user to look at the preview.

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./bundle": "./src/bundle.ts",
-    "./messages": "./src/messages.ts"
+    "./messages": "./src/messages.ts",
+    "./snapshot": "./src/snapshot.ts"
   },
   "dependencies": {
     "@visual-forge/dummy-data": "*",

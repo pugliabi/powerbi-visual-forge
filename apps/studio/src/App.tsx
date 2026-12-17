@@ -4,8 +4,9 @@ import {
 import { ArrowRedoRegular, ArrowUndoRegular, DismissRegular, HomeRegular, SettingsRegular, SparkleRegular } from '@fluentui/react-icons';
 import type { Field, LayoutSpec, Sketch } from '@visual-forge/spec';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { api, ApiError, listen, type Home as HomeData, type Project } from './api.ts';
+import { api, ApiError, listen, type Draft, type Home as HomeData, type Project } from './api.ts';
 import { AskPanel, type Seed } from './AskPanel.tsx';
+import { Browse } from './Browse.tsx';
 import { Build } from './Build.tsx';
 import { Candidates } from './Candidates.tsx';
 import { Home } from './Home.tsx';
@@ -21,7 +22,8 @@ const brand: BrandVariants = {
 const light = createLightTheme(brand);
 const dark = { ...createDarkTheme(brand), colorBrandForeground1: brand[110], colorBrandForeground2: brand[120] };
 
-export type Screen = 'start' | 'candidates' | 'refine' | 'build';
+const SCREENS = ['start', 'candidates', 'refine', 'build'] as const;
+export type Screen = (typeof SCREENS)[number];
 
 /** What every screen gets. `run` shows errors, and a spinner while it works. */
 export interface Shared {
@@ -37,6 +39,8 @@ export interface Shared {
   openAsk(seed?: Omit<Seed, 'id'>): void;
   /** What the screens know and the Ask panel sends along. Read when a message is sent. */
   context: RefObject<AskContext>;
+  /** Keeps unfinished work, so the visual opens the way it was left. */
+  keep(part: Draft): void;
   /** The region selected on Refine. */
   focus?: { id: string; label: string };
   setFocus(region?: { id: string; label: string }): void;
@@ -58,12 +62,14 @@ export function App() {
   const showAsk = useCallback((open: boolean) => { localStorage.setItem(ASK_OPEN, open ? 'yes' : 'no'); setAskOpen(open); }, []);
   const [seed, setSeed] = useState<Seed>();
   const openAsk = useCallback((s?: Omit<Seed, 'id'>) => { if (s) setSeed({ ...s, id: Date.now() }); showAsk(true); }, [showAsk]);
+  const [readNote, setReadNote] = useState<string>();
   const context = useRef<AskContext>({});
   const [focus, setFocus] = useState<{ id: string; label: string }>();
   const [mode, setMode] = useState<'design' | 'report'>('design');
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const openSettings = useCallback(() => setSettings(true), []);
   const saving = useRef(Promise.resolve());
 
@@ -71,10 +77,11 @@ export function App() {
     setHome(undefined);
     setProject(p);
     setBusy(p.busy);
-    // A new project opens on Start. One with work in it opens where the work is.
-    setScreen(s => s ?? (p.history.versions > 1 ? 'refine' : 'start'));
+    // It opens where it was left. Work done outside the studio opens on Refine, and a new visual on Start.
+    const left = p.draft?.screen === 'candidates' && !p.candidates.length ? undefined : SCREENS.find(s => s === p.draft?.screen);
+    setScreen(s => s ?? left ?? (p.history.versions > 1 ? 'refine' : 'start'));
   }, []);
-  const showHome = useCallback((h: HomeData) => { setProject(undefined); setScreen(undefined); setLog([]); setSeed(undefined); setMode('design'); context.current = {}; setHome(h); }, []);
+  const showHome = useCallback((h: HomeData) => { setProject(undefined); setScreen(undefined); setLog([]); setSeed(undefined); setMode('design'); context.current = {}; setHome(h); setReadNote(undefined); }, []);
   const latest = useRef(0);
   /** Events can come faster than answers. Only the newest answer counts, or an old one could bring back a finished task. */
   const reload = useCallback(async () => {
@@ -104,6 +111,29 @@ export function App() {
     } catch (e) { setFailure({ text: (e as Error).message, output: e instanceof ApiError ? e.output : undefined, askable }); return false; }
   }, [show]);
 
+  const draft = useRef<{ guid: string; value: Draft; timer?: ReturnType<typeof setTimeout> }>(undefined);
+  if (project && draft.current?.guid !== project.forge.guid) draft.current = { guid: project.forge.guid, value: project.draft ?? {} };
+  const keepNow = useCallback(async () => {
+    const d = draft.current;
+    if (!d?.timer) return;
+    clearTimeout(d.timer);
+    d.timer = undefined;
+    await api.saveDraft(d.guid, d.value).catch(() => {}); // the layout itself is safe
+  }, []);
+  const keep = useCallback((part: Draft) => {
+    const d = draft.current;
+    if (!d) return;
+    d.value = { ...d.value, ...part };
+    clearTimeout(d.timer);
+    d.timer = setTimeout(() => void keepNow(), 500);
+  }, [keepNow]);
+  useEffect(() => { if (screen && draft.current && draft.current.value.screen !== screen) keep({ screen }); }, [screen, keep]);
+  useEffect(() => {
+    const leave = () => void keepNow();
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, [keepNow]);
+
   /** Saves in order, so a quick second edit never lands before the first. */
   const save = useCallback((spec: LayoutSpec) => {
     const next = saving.current.then(() => run(() => api.saveSpec(spec)));
@@ -124,15 +154,16 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings, openAsk, context, focus, setFocus, mode, setMode },
-    [project, log, busy, run, save, openSettings, openAsk, focus, mode]);
+  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings, openAsk, context, keep, focus, setFocus, mode, setMode },
+    [project, log, busy, run, save, openSettings, openAsk, keep, focus, mode]);
   useEffect(() => { document.title = project ? `${project.forge.displayName} - Visual Forge` : 'Visual Forge'; }, [project]);
 
   return (
     <FluentProvider theme={prefersDark ? dark : light} className="app">
-      {settings && <Settings onClose={() => setSettings(false)} />}
+      <Settings open={settings} onClose={() => setSettings(false)} />
+      <Browse open={browsing} onClose={() => setBrowsing(false)} onOpen={path => { setBrowsing(false); void run(() => api.open(path)); }} />
       {home ? (
-        <Home home={home} error={error} run={run} openSettings={openSettings} />
+        <Home home={home} onHome={showHome} error={error} run={run} openSettings={openSettings} onBrowse={() => setBrowsing(true)} />
       ) : !shared || !screen ? (
         <div className="center">{error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : <Spinner label="Opening the project" />}</div>
       ) : (
@@ -140,7 +171,7 @@ export function App() {
           <header className="top">
             {shared.project.library ? (
               <Tooltip content="All visuals" relationship="label">
-                <Button appearance="subtle" icon={<HomeRegular />} disabled={!!busy} onClick={() => run(async () => { await saving.current; showHome(await api.goHome()); })} />
+                <Button appearance="subtle" icon={<HomeRegular />} disabled={!!busy} onClick={() => run(async () => { await saving.current; await keepNow(); draft.current = undefined; showHome(await api.goHome()); })} />
               </Tooltip>
             ) : <img src="/icon.svg" alt="" width={24} height={24} />}
             <strong className="name" title={shared.project.forge.displayName}>{shared.project.forge.displayName}</strong>
@@ -170,6 +201,12 @@ export function App() {
                   <Button onClick={() => openAsk({ text: 'What went wrong, and what should I do?', error: `${failure.text}\n\n${failure.output ?? ''}`.trim() })}>Ask for help</Button>
                 )}
               </MessageBarActions>
+            </MessageBar>
+          )}
+          {shared.project.note && shared.project.note !== readNote && (
+            <MessageBar intent="info" layout="multiline" className="banner">
+              <MessageBarBody>{shared.project.note}</MessageBarBody>
+              <MessageBarActions containerAction={<Button appearance="transparent" aria-label="Dismiss" icon={<DismissRegular />} onClick={() => setReadNote(shared.project.note)} />} />
             </MessageBar>
           )}
           <div className="work">

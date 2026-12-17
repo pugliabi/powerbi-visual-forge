@@ -1,4 +1,4 @@
-import type { Field, LayoutSpec, Row, Sketch } from '@visual-forge/spec';
+import type { Field, LayoutSpec, Row, Sketch, SketchShape } from '@visual-forge/spec';
 
 type Cell = string | number | boolean | null;
 export interface Sample { rows: Cell[][]; source: 'csv' | 'dummy'; warning?: string }
@@ -13,12 +13,18 @@ export interface Project {
   agent: { name?: string; hint?: string };
   sample: Sample;
   regionScript: string;
+  draft?: Draft;
+  /** What was repaired when it was opened. */
+  note?: string;
   /** There is a home screen to go back to. */
   library: boolean;
   busy: string | null;
   desktop: boolean;
 }
-export interface Home { open: boolean; library?: string; visuals: { folder: string; displayName: string; changed: string }[] }
+export interface Home { open: boolean; library?: string; visuals: { path: string; displayName: string; changed: string; inLibrary: boolean }[] }
+export interface Folder { path: string; parent?: string; visual?: string; folders: { name: string; path: string; visual?: string }[]; places: { name: string; path: string }[] }
+/** Unfinished work that is not in the layout yet. */
+export interface Draft { fields?: Field[]; fieldsFrom?: string; shapes?: SketchShape[]; screen?: string }
 export type SignIn = 'subscription' | 'api-key';
 export interface AgentChoice { preset?: string; signIn: SignIn; model?: string }
 export interface AgentStatus { id: string; label: string; version?: string; account: string; signedIn?: boolean; plan?: string; login: string; key: string; keySet: boolean }
@@ -40,10 +46,11 @@ export class ApiError extends Error {
   constructor(message: string, output?: string) { super(message); this.output = output; }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** `late` lets it finish while the window closes. */
+async function call<T>(method: string, path: string, body?: unknown, late = false): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+    res = await fetch(`/api/${path}`, { method, keepalive: late, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   } catch { throw new ApiError('Visual Forge has stopped. Start it again from the Start menu, or with "visual-forge studio".'); }
   const value = await res.json();
   if (!res.ok) throw new ApiError(value.error ?? `Request failed (${res.status})`, value.output);
@@ -53,7 +60,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const api = {
   home: () => call<Home>('GET', 'home'),
   goHome: () => call<Home>('POST', 'home', {}),
-  open: (folder: string) => call<Project>('POST', 'open', { folder }),
+  open: (path: string) => call<Project>('POST', 'open', { path }),
+  forget: (path: string) => call<Home>('POST', 'forget', { path }),
+  folders: (path?: string) => call<Folder>('POST', 'folders', { path }),
+  saveDraft: (guid: string, draft: Draft) => call<void>('PUT', 'draft', { guid, ...draft }, true),
   create: (name: string) => call<Project>('POST', 'new', { name }),
   agents: () => call<AgentSettings>('GET', 'agents'),
   saveAgent: (choice: AgentChoice) => call<void>('PUT', 'agent', choice),
@@ -68,6 +78,7 @@ export const api = {
   useSketch: (sketch: Sketch, fields: Field[]) => call<Project>('POST', 'sketch', { sketch, fields }),
   accept: (path: string) => call<Project>('POST', 'accept', { path }),
   ask: (input: AskInput) => call<TaskResult>('POST', 'ask', input),
+  review: () => call<TaskResult>('POST', 'review', {}),
   clearChat: () => call<Project>('POST', 'chat/clear', {}),
   build: () => call<{ path: string; bytes: number; seconds: number }>('POST', 'build', {}),
   test: (path: 'desktop' | 'service', workspaceId?: string) => call<TestResult>('POST', 'test', { path, workspaceId }),

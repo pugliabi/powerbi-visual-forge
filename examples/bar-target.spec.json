@@ -26,7 +26,7 @@
             "encoding": { "x": { "field": "actual", "type": "quantitative", "title": "Actual and target" } }
           },
           {
-            "mark": { "type": "tick", "thickness": 3, "size": 24, "color": { "expr": "vfForeground" } },
+            "mark": { "type": "tick", "thickness": 3, "size": 24, "color": { "expr": "vfForeground" }, "stroke": { "expr": "vfBackground" }, "strokeWidth": 1 },
             "encoding": { "x": { "field": "target", "type": "quantitative" } }
           }
         ]

@@ -2,15 +2,15 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { agentStatus, BuildError, checkAgent, doctor, folderName, Forge, homeSettings, saveSettings, startServer, STEPS, toAgent, type SignIn } from '@visual-forge/server';
+import { agentStatus, BuildError, checkAgent, defaultLibrary, doctor, folderName, Forge, homeSettings, recents, saveSettings, startServer, STEPS, toAgent, type SignIn } from '@visual-forge/server';
 
 const HELP = `Power BI Visual Forge
 
   visual-forge app [folder]                  Open the studio on all your visuals. Default: "Visual Forge" in your home folder
   visual-forge studio [dir]                  Open the studio. Creates a project if the folder is empty or new
+  visual-forge recent                        List the visuals worked on lately, wherever they are
   visual-forge new <name> [--fields "Date:date,Value:number"]
                                              Create a project. Types: date, text, number. Add ? for optional
   visual-forge propose --describe "<text>" | --image <file> | --sketch <file>
@@ -19,6 +19,8 @@ const HELP = `Power BI Visual Forge
   visual-forge revise "<instruction>"        Ask your agent to change the layout
   visual-forge ask "<message>" [--step start|candidates|refine|build] [--image <file>]
                                              Talk to the assistant. It answers, asks back, or changes the layout
+  visual-forge picture [file.png]            Save a picture of the visual in four views. Needs no agent
+  visual-forge review                        Ask your agent to look at that picture and say what to fix
   visual-forge region <id> "<instruction>"   Ask your agent to write a custom D3 region
   visual-forge validate                      Check spec.json and the custom regions
   visual-forge build                         Package dist/<name>.pbiviz
@@ -39,7 +41,14 @@ const { values: o, positionals } = parse();
 const [command, ...rest] = positionals;
 const say = (line: string) => { if (o.json) process.stderr.write(line + '\n'); else console.log(line); };
 const done = (result: unknown, text: string) => console.log(o.json ? JSON.stringify(result, null, 2) : text);
-const open = () => Forge.open(o.dir ?? '.');
+/** Failing to note a project is no reason to fail the command. */
+const remember = (path: string) => recents().add(path).catch(() => {});
+/** Every project the command line touches shows up under Recent in the app. */
+async function open(): Promise<Forge> {
+  const forge = await Forge.open(o.dir ?? '.');
+  await remember(forge.store.localPath());
+  return forge;
+}
 
 function parse() {
   try {
@@ -72,12 +81,13 @@ const commands: Record<string, () => Promise<void>> = {
     const dir = o.dir ?? (folderName(name));
     const forge = await Forge.create(dir, { name, fields: o.fields, author: o.author, email: o.email });
     const path = forge.store.localPath();
+    await remember(path);
     done({ ok: true, dir: path, forge: await forge.info() }, `Created ${path}\nNext: visual-forge studio "${dir}"`);
   },
 
   /** What the Start menu runs. It has no console, so it ends with its window and shows a failed start in Notepad. */
   async app() {
-    const library = resolve(rest[0] ?? o.dir ?? join(homedir(), 'Visual Forge'));
+    const library = resolve(rest[0] ?? o.dir ?? defaultLibrary());
     await mkdir(library, { recursive: true });
     const { url } = await startServer(undefined, { port: Number(o.port ?? 0), log: say, library, onIdle: () => process.exit() }).catch(async e => {
       if (o.open && process.platform === 'win32') {
@@ -94,7 +104,7 @@ const commands: Record<string, () => Promise<void>> = {
   async studio() {
     const dir = rest[0] ?? o.dir ?? '.';
     const files = await readdir(dir).catch(() => [] as string[]);
-    if (!files.includes('forge.json')) {
+    if (!files.includes('forge.json') && !files.includes('spec.json')) {
       if (files.some(f => !f.startsWith('.'))) {
         throw new Error(`${resolve(dir)} has other files in it and is not a Visual Forge project. Give a new folder name: visual-forge studio my-visual`);
       }
@@ -102,9 +112,17 @@ const commands: Record<string, () => Promise<void>> = {
       await Forge.create(dir, { name, fields: o.fields, author: o.author, email: o.email });
       say(`Created a new project in ${resolve(dir)}`);
     }
-    const { url } = await startServer(await Forge.open(dir), { port: Number(o.port ?? 0), log: say });
+    const { forge, note } = await Forge.resume(dir);
+    if (note) say(note);
+    await remember(forge.store.localPath());
+    const { url } = await startServer(forge, { port: Number(o.port ?? 0), log: say, library: defaultLibrary() });
     done({ ok: true, url }, `Studio: ${url}\nPress Ctrl+C to stop.`);
     if (o.open) openBrowser(url);
+  },
+
+  async recent() {
+    const visuals = await recents().list(defaultLibrary());
+    done({ ok: true, visuals }, visuals.map(v => `${v.changed.slice(0, 10)}  ${v.displayName}\n            ${v.path}`).join('\n') || 'Nothing yet. Start with: visual-forge new <name>');
   },
 
   async propose() {
@@ -145,6 +163,20 @@ const commands: Record<string, () => Promise<void>> = {
     const { text, choices } = r.reply!;
     const did = r.spec ? '\n\nChanged spec.json.' : r.candidates.length ? `\n\n${r.candidates.map((c, i) => `${i + 1}. ${c.spec.name}: ${c.spec.rationale}`).join('\n')}\nPick one with: visual-forge accept <n>` : '';
     done(r, `${text}${choices ? `\n${choices.map(c => `  - ${c}`).join('\n')}` : ''}${did}`);
+  },
+
+  async picture() {
+    const file = resolve(rest[0] ?? join(o.dir ?? '.', '.forge', 'picture.png'));
+    const bytes = await (await open()).picture();
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, bytes);
+    done({ ok: true, file }, `Saved ${file}`);
+  },
+
+  async review() {
+    const r = await (await open()).review(say);
+    if (!r.ok) throw new Error(r.error);
+    done(r, r.reply!.text);
   },
 
   async region() {

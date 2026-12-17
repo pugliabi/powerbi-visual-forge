@@ -1,5 +1,5 @@
 import { Button, Subtitle2, Textarea, Tooltip } from '@fluentui/react-components';
-import { ArrowUndoRegular, ChatAddRegular, DismissRegular, ImageAddRegular, SendRegular } from '@fluentui/react-icons';
+import { ArrowUndoRegular, ChatAddRegular, DismissRegular, EyeRegular, ImageAddRegular, SendRegular } from '@fluentui/react-icons';
 import { useEffect, useRef, useState } from 'react';
 import { api, type ChatEntry } from './api.ts';
 import type { Screen, Shared } from './App.tsx';
@@ -7,6 +7,7 @@ import { TaskLog } from './TaskLog.tsx';
 
 /** Something another screen typed for the user. A new id means a new one. */
 export interface Seed { id: number; text: string; error?: string }
+const REVIEW = 'Check how it looks';
 interface Picture { name: string; data: string; url: string }
 
 const PICTURES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
@@ -69,6 +70,18 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
     setAbout(undefined);
   };
 
+  const review = async () => {
+    setSent(REVIEW);
+    await run(async () => {
+      const { flush } = context.current;
+      if (flush && !(await flush())) throw new Error('Your last change could not be saved, so it was not checked.');
+      const result = await api.review();
+      if (!result.ok) throw new Error(result.error);
+      return api.project();
+    }, false);
+    setSent(undefined);
+  };
+
   const last = chat.at(-1);
   const reply = (c: ChatEntry) => c === last && !busy && (
     <>
@@ -114,6 +127,11 @@ export function AskPanel({ project, log, busy, run, go, openSettings, context, f
           <Tooltip content="Add a picture. You can also paste or drop one" relationship="label">
             <Button appearance="subtle" icon={<ImageAddRegular />} disabled={!agent.name} onClick={() => file.current!.click()} />
           </Tooltip>
+          {(screen === 'refine' || screen === 'build') && (
+            <Tooltip content="The assistant looks at a picture of your visual and says what to fix" relationship="description">
+              <Button appearance="subtle" icon={<EyeRegular />} disabled={!agent.name || !!busy} onClick={() => void review()}>{REVIEW}</Button>
+            </Tooltip>
+          )}
           <div className="grow" />
           <Button type="submit" appearance="primary" icon={<SendRegular />} disabled={!canSend}>Send</Button>
         </div>

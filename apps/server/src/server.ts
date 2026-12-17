@@ -1,9 +1,10 @@
 /** The local server behind the studio. Binds to this machine only. */
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, extname, join, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { agentStatus, checkAgent, homeSettings, openSignIn, saveSettings, STEPS, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
@@ -12,9 +13,9 @@ import { previewPage, PREVIEW_CSP } from '@visual-forge/fake-host/bundle';
 import type { LayoutSpec } from '@visual-forge/spec';
 import { formatIssues } from '@visual-forge/spec/validate';
 import { findDesktop } from '@visual-forge/test-publisher';
-import { listProjects } from '@visual-forge/store';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { folderName, Forge, NO_AGENT } from './forge.ts';
+import { browse, recents, toFolder } from './places.ts';
 
 const studioDir = fileURLToPath(new URL('../../studio/', import.meta.url));
 const TYPES: Record<string, string> = {
@@ -38,7 +39,7 @@ export interface StudioServer { url: string; server: Server; close(): Promise<vo
 export interface ServerOptions {
   port?: number;
   log?: (line: string) => void;
-  /** A folder of projects. With it, the studio has a home screen that lists, creates and switches between them. */
+  /** Where new visuals go. With it, the studio has a home screen that lists recent visuals, makes new ones and opens any folder. */
   library?: string;
   /** Called once every window has been closed for a while and no task is running. */
   onIdle?: () => void;
@@ -84,21 +85,24 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
       e => ({ name: undefined, hint: (e as Error).message }));
     return {
       forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(), chat: await forge.chat(),
-      agent, sample: await rows(spec), regionScript: await forge.regionScript(), library: !!library, busy, desktop: !!findDesktop(),
+      agent, sample: await rows(spec), regionScript: await forge.regionScript(), draft: await forge.draft(), note, library: !!library, busy, desktop: !!findDesktop(),
     };
   }
 
-  const home = async () => ({ open: !!forge, library, visuals: library ? await listProjects(library) : [] });
-  function show(next: Forge | undefined): void {
+  const home = async () => ({ open: !!forge, library, visuals: library ? await recents().list(library) : [] });
+  /** What was repaired when the open project was opened. */
+  let note: string | undefined;
+  function show(next: Forge | undefined, repaired?: string): void {
     stopWatching();
+    note = repaired;
     forge = next as Forge;
     if (next) stopWatching = watch(next);
     send({ type: 'project' });
   }
-  function inLibrary(folder: string): string {
+  /** The library, for what only works with a home screen. */
+  function shelf(): string {
     if (!library) throw new HttpError(404, 'This studio was opened for one project.');
-    if (!folder || folder !== basename(folder) || folder.startsWith('.')) throw new HttpError(400, 'That is not a folder name.');
-    return join(library, folder);
+    return library;
   }
 
   const choice = (b: any): Pick<AgentSettings, 'preset' | 'signIn' | 'model'> => ({
@@ -107,15 +111,26 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
 
   const homeRoutes: Record<string, (body: any) => Promise<unknown>> = {
     'GET /api/home': home,
-    'POST /api/home': async () => { notBusy(); inLibrary('x'); show(undefined); return home(); },
-    'POST /api/open': async b => { notBusy(); show(await Forge.open(inLibrary(String(b.folder ?? '')))); return project(); },
+    'POST /api/home': async () => { notBusy(); shelf(); show(undefined); return home(); },
+    'POST /api/open': async b => {
+      notBusy();
+      shelf();
+      const path = toFolder(String(b.path ?? ''));
+      const opened = await Forge.resume(path);
+      await recents().add(path);
+      show(opened.forge, opened.note);
+      return project();
+    },
+    'POST /api/forget': async b => { shelf(); await recents().remove(toFolder(String(b.path ?? ''))); return home(); },
+    'POST /api/folders': async b => { shelf(); return browse(b.path ? String(b.path) : undefined); },
     'POST /api/new': async b => {
       notBusy();
       const name = String(b.name ?? '').trim();
       if (!name) throw new HttpError(400, 'Give the visual a name.');
-      const folder = inLibrary(folderName(name));
-      if ((await listProjects(library!)).some(v => v.folder === basename(folder))) throw new HttpError(409, `There is already a visual in ${folder}. Pick another name.`);
+      const folder = join(shelf(), folderName(name));
+      if (existsSync(folder)) throw new HttpError(409, `${folder} already exists. Pick another name.`);
       show(await Forge.create(folder, { name }));
+      await recents().add(folder);
       return project();
     },
     // Settings work with no visual open too.
@@ -135,6 +150,10 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
       const issues = await forge.save(b.spec as LayoutSpec);
       if (issues.length) throw new HttpError(422, formatIssues(issues));
     }),
+    // It can arrive late, after another visual was opened.
+    'PUT /api/draft': async b => {
+      if (b.guid === (await forge.info()).guid) await forge.saveDraft({ fields: b.fields, fieldsFrom: b.fieldsFrom, shapes: b.shapes, screen: b.screen });
+    },
     'PUT /api/fields': change(b => forge.setFields(b.fields)),
     'POST /api/undo': change(() => forge.store.undo()),
     'POST /api/redo': change(() => forge.store.redo()),
@@ -144,6 +163,7 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
       message: String(b.message ?? ''), step: STEPS.find(s => s === b.step) ?? 'refine', regionId: b.regionId && String(b.regionId), error: b.error && String(b.error),
       fields: b.fields, sketch: b.sketch, image: b.image && { name: String(b.image.name), bytes: new Uint8Array(Buffer.from(b.image.data, 'base64')) },
     }, l)),
+    'POST /api/review': () => task('ask', l => forge.review(l)),
     'POST /api/chat/clear': change(() => forge.clearChat()),
     'POST /api/build': () => task('build', l => forge.build(l)),
     'POST /api/test': b => task('test', l => (b.path === 'service' ? forge.testService(String(b.workspaceId ?? '').trim(), l) : forge.testDesktop(l))),

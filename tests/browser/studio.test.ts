@@ -165,6 +165,14 @@ it('asks back, and an offered answer is sent as the next message', async () => {
   await expect.poll(() => page.locator('.turn').count()).toBe(0);
 });
 
+it('has the agent look at a picture, and offers its fixes', async () => {
+  process.env.FAKE_AGENT = 'question';
+  await page.getByRole('button', { name: 'Check how it looks' }).click();
+  await page.getByRole('button', { name: 'Only highlight' }).waitFor();
+  const pictures = (await forge.store.list('.forge/tasks')).filter(p => p.endsWith('picture.png'));
+  expect((await forge.store.readBytes(pictures.at(-1)!))!.length).toBeGreaterThan(10_000);
+});
+
 it('keeps the message when the agent fails, and does not offer its own help for that', async () => {
   process.env.FAKE_AGENT = 'crash';
   await say('x');

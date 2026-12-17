@@ -6,7 +6,8 @@ const prompt = process.argv.at(-1);
 appendFileSync('.forge/runs.log', prompt + '\n');
 const task = /Read (\S+)\/task\.md/.exec(prompt)[1];
 const retry = existsSync(`${task}/errors.md`);
-const good = name => JSON.parse(readFileSync(`${task}/examples/${name}.spec.json`, 'utf8'));
+// A review gets no examples.
+const good = name => JSON.parse(readFileSync(existsSync(`${task}/examples`) ? `${task}/examples/${name}.spec.json` : 'spec.json', 'utf8'));
 const put = (path, value) => writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value, null, 2));
 const asked = existsSync(`${task}/message.txt`);
 const reply = value => put('forge-reply.json', value);
