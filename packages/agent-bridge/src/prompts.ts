@@ -1,4 +1,5 @@
 import type { Field } from '@visual-forge/spec';
+import { imageName, type AskTask } from './ask.ts';
 import type { Task } from './index.ts';
 
 const common = (dir: string) => `
@@ -20,7 +21,7 @@ const common = (dir: string) => `
 
 const fieldList = (fields: Field[]) => `\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\``;
 
-export function taskText(task: Task, dir: string): string {
+export function taskText(task: Exclude<Task, AskTask>, dir: string): string {
   switch (task.kind) {
     case 'propose': {
       const inputs = [
@@ -94,5 +95,3 @@ export const render: RegionModule['render'] = (el, region, ctx: KernelContext) =
 `;
   }
 }
-
-export const imageName = (name: string) => `image.${/\.(png|jpe?g|gif|webp)$/i.exec(name)?.[1]?.toLowerCase() ?? 'png'}`;

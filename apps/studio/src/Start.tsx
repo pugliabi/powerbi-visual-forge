@@ -1,14 +1,13 @@
-import { Button, Field as Labelled, Input, Select, Textarea, Title3, Tooltip } from '@fluentui/react-components';
+import { Button, Input, Select, Title3, Tooltip } from '@fluentui/react-components';
 import {
   AddRegular, BoxRegular, CircleRegular, CursorRegular, DataAreaRegular, DataBarHorizontalRegular, DataBarVerticalRegular, DataLineRegular, DataPieRegular,
   DataScatterRegular, DeleteRegular, NumberSymbolSquareRegular, RectangleLandscapeRegular, SubtractRegular, TextFontRegular, TextTRegular, type FluentIcon,
 } from '@fluentui/react-icons';
 import { fieldListProblem, toId, type Field, type Sketch, type SketchKind, type SketchShape } from '@visual-forge/spec';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { api } from './api.ts';
 import type { Shared } from './App.tsx';
 import { BoxLayer } from './BoxLayer.tsx';
-import { TaskLog } from './TaskLog.tsx';
 
 export const TOOLS: { kind: SketchKind; label: string; icon: FluentIcon }[] = [
   { kind: 'line', label: 'Line chart', icon: DataLineRegular },
@@ -29,13 +28,11 @@ export const TOOLS: { kind: SketchKind; label: string; icon: FluentIcon }[] = [
 export const paperStyle = (c: { width: number; height: number }) => ({ aspectRatio: `${c.width} / ${c.height}`, '--ratio': c.width / c.height }) as CSSProperties;
 const labelOf = (kind: SketchKind) => TOOLS.find(t => t.kind === kind)!.label.replace(/ \(.*/, '');
 
-export function Start({ project, log, busy, go, run, openSettings }: Shared) {
+export function Start({ project, busy, go, run, context, openAsk }: Shared) {
   const [fields, setFields] = useState<Field[]>(project.spec.fields);
   const [shapes, setShapes] = useState<SketchShape[]>([]);
   const [tool, setTool] = useState<SketchKind | undefined>('line');
   const [selected, setSelected] = useState<string>();
-  const [description, setDescription] = useState('');
-  const [image, setImage] = useState<{ name: string; data: string; url: string }>();
   useEffect(() => setFields(project.spec.fields), [project.spec.fields]);
 
   const problem = fieldListProblem(fields);
@@ -45,18 +42,9 @@ export function Start({ project, log, busy, go, run, openSettings }: Shared) {
   const remove = (id: string) => { setShapes(all => all.filter(s => s.id !== id)); setSelected(undefined); };
 
   const useSketch = async () => { if (await run(() => api.useSketch(sketch, fields))) go('refine'); };
-  const ask = async () => {
-    const ok = await run(async () => {
-      const result = await api.propose({
-        fields, description: description.trim() || undefined, image: image && { name: image.name, data: image.data }, sketch: shapes.length ? sketch : undefined,
-      });
-      if (!result.ok) throw new Error(result.error);
-      return api.project();
-    });
-    if (ok) go('candidates');
-  };
+  // The Ask panel sends these along, saved or not.
+  useEffect(() => { context.current.fields = problem ? undefined : fields; context.current.sketch = shapes.length ? sketch : undefined; });
 
-  const agentOff = !project.agent.name;
   return (
     <div className="start">
       <section className="panel fields-panel">
@@ -68,7 +56,7 @@ export function Start({ project, log, busy, go, run, openSettings }: Shared) {
 
       <section className="panel sketch-panel">
         <Title3 as="h1">Sketch it</Title3>
-        <p className="hint">Pick a shape, then drag on the canvas.</p>
+        <p className="hint">Pick a shape, then drag on the canvas. Or say what you want in the Ask panel, which sees your sketch too.</p>
         <div className="tools" role="toolbar" aria-label="Shapes">
           <Tooltip content="Select and move" relationship="label">
             <Button appearance={tool ? 'subtle' : 'primary'} icon={<CursorRegular />} aria-pressed={!tool} onClick={() => setTool(undefined)} />
@@ -96,57 +84,14 @@ export function Start({ project, log, busy, go, run, openSettings }: Shared) {
           {shape ? (
             <>
               <Input className="grow" aria-label="Note" value={shape.note ?? ''} maxLength={200} onChange={(_, d) => edit(shape.id, { note: d.value })}
-                placeholder={['title', 'text', 'kpi'].includes(shape.kind) ? 'Wording' : 'Note for your agent, such as "target as a dashed line"'} />
+                placeholder={['title', 'text', 'kpi'].includes(shape.kind) ? 'Wording' : 'Note for the assistant, such as "target as a dashed line"'} />
               <Button icon={<DeleteRegular />} onClick={() => remove(shape.id)}>Delete</Button>
             </>
           ) : <span className="grow" />}
+          {project.agent.name && <Button disabled={!shapes.length || !!problem || !!busy} onClick={() => openAsk({ text: 'Show me layouts based on my sketch.' })}>Ask for ideas</Button>}
           <Button appearance="primary" disabled={!shapes.length || !!problem || !!busy} onClick={useSketch}>Use this layout</Button>
         </div>
       </section>
-
-      <section className="panel ask-panel">
-        <Title3 as="h1">Or describe it</Title3>
-        <p className="hint">
-          {agentOff ? 'This needs a coding agent, such as Claude Code, Codex or GitHub Copilot.' : `${project.agent.name} answers with two or three layouts to pick from. ${shapes.length ? 'It sees your sketch too.' : ''}`}
-        </p>
-        {agentOff && <Button className="start-self" onClick={openSettings}>Choose an agent</Button>}
-        <Labelled label="In your words">
-          <Textarea rows={5} resize="vertical" value={description} disabled={agentOff} onChange={(_, d) => setDescription(d.value)}
-            placeholder="A line per region over time that I can drag across to filter the page, with the total in the corner" />
-        </Labelled>
-        <Upload image={image} disabled={agentOff} onChange={setImage} onError={m => void run(async () => { throw new Error(m); })} />
-        <Button appearance="primary" disabled={agentOff || !!busy || !!problem || (!description.trim() && !image && !shapes.length)} onClick={ask}>Show me layouts</Button>
-        {busy === 'propose' && <TaskLog label={`${project.agent.name} is working on it`} log={log} />}
-      </section>
-    </div>
-  );
-}
-
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-interface Image { name: string; data: string; url: string }
-
-function Upload({ image, disabled, onChange, onError }: { image?: Image; disabled: boolean; onChange(i: Image | undefined): void; onError(m: string): void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
-  const take = (file: File | undefined) => {
-    if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return onError('Use a PNG, JPEG, GIF or WebP picture.');
-    if (file.size > 15 * 1024 * 1024) return onError('That picture is too large. The limit is 15 MB.');
-    const reader = new FileReader();
-    reader.onload = () => { const url = String(reader.result); onChange({ name: file.name, url, data: url.slice(url.indexOf(',') + 1) }); };
-    reader.readAsDataURL(file);
-  };
-  return (
-    <div className={`drop${over ? ' over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(!disabled); }} onDragLeave={() => setOver(false)}
-      onDrop={e => { e.preventDefault(); setOver(false); if (!disabled) take(e.dataTransfer.files[0]); }}>
-      <input ref={input} type="file" accept={IMAGE_TYPES.join()} hidden onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} />
-      {image ? (
-        <>
-          <img src={image.url} alt={`Uploaded: ${image.name}`} />
-          <Button size="small" onClick={() => onChange(undefined)}>Remove picture</Button>
-        </>
-      ) : <Button disabled={disabled} onClick={() => input.current!.click()}>Add a picture</Button>}
-      {!image && <span className="hint">or drop one here</span>}
     </div>
   );
 }

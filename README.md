@@ -29,6 +29,8 @@ The first build installs Microsoft's visual tools into `~/.visual-forge`. After 
 
 ## Turn on the AI steps
 
+With an agent set up, the **Ask** panel is there on every screen. Describe a visual or show it a picture, ask which chart fits, say what to change, or press **Ask for help** when something fails. It answers, asks one question back, or makes a change you can undo. It never builds or publishes by itself.
+
 Open **Settings** (the gear), pick Claude Code, Codex or GitHub Copilot, and press **Check it works**. Or from the command line:
 
 ```
@@ -53,6 +55,7 @@ visual-forge studio sales-by-region
 visual-forge propose --describe "a line per region I can drag across to filter the page"
 visual-forge propose --image idea.png
 visual-forge accept 1
+visual-forge ask "which chart would show who sells the most?" --step start
 visual-forge revise "put the total under the title"
 visual-forge region main "a gauge with a needle"
 visual-forge validate
@@ -69,7 +72,7 @@ To use your own sample data, save it as `data/sample.csv` in the project folder,
 
 ## For agents
 
-[`skills/visual-forge/SKILL.md`](skills/visual-forge/SKILL.md) teaches an agent to build visuals from a chat, without the studio. [`layout-spec.md`](skills/visual-forge/references/layout-spec.md) describes the one file it writes.
+[`skills/visual-forge/SKILL.md`](skills/visual-forge/SKILL.md) teaches an agent to build visuals from a chat, without the studio. [`layout-spec.md`](skills/visual-forge/references/layout-spec.md) describes the one file it writes. The other files in `references/` are short guides for each step. The Ask panel gives its agent the same ones, so improving a guide improves both.
 
 ## Good to know
 

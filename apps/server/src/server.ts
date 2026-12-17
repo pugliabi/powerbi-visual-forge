@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { agentStatus, checkAgent, homeSettings, openSignIn, saveSettings, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
+import { agentStatus, checkAgent, homeSettings, openSignIn, saveSettings, STEPS, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
 import { BuildError } from '@visual-forge/builder';
 import { previewPage, PREVIEW_CSP } from '@visual-forge/fake-host/bundle';
 import type { LayoutSpec } from '@visual-forge/spec';
@@ -83,7 +83,7 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
       a => ({ name: a?.name, hint: a ? undefined : NO_AGENT }),
       e => ({ name: undefined, hint: (e as Error).message }));
     return {
-      forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(),
+      forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(), chat: await forge.chat(),
       agent, sample: await rows(spec), regionScript: await forge.regionScript(), library: !!library, busy, desktop: !!findDesktop(),
     };
   }
@@ -140,12 +140,11 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
     'POST /api/redo': change(() => forge.store.redo()),
     'POST /api/sketch': change(b => forge.fromSketch(b.sketch, b.fields)),
     'POST /api/accept': change(b => forge.accept(String(b.path))),
-    'POST /api/propose': b => task('propose', l => forge.propose({
-      fields: b.fields, description: b.description, sketch: b.sketch,
-      image: b.image && { name: String(b.image.name), bytes: new Uint8Array(Buffer.from(b.image.data, 'base64')) },
+    'POST /api/ask': b => task('ask', l => forge.ask({
+      message: String(b.message ?? ''), step: STEPS.find(s => s === b.step) ?? 'refine', regionId: b.regionId && String(b.regionId), error: b.error && String(b.error),
+      fields: b.fields, sketch: b.sketch, image: b.image && { name: String(b.image.name), bytes: new Uint8Array(Buffer.from(b.image.data, 'base64')) },
     }, l)),
-    'POST /api/revise': b => task('revise', l => forge.revise(String(b.instruction ?? ''), l)),
-    'POST /api/custom-region': b => task('custom-region', l => forge.customRegion(String(b.regionId), String(b.instruction ?? ''), l)),
+    'POST /api/chat/clear': change(() => forge.clearChat()),
     'POST /api/build': () => task('build', l => forge.build(l)),
     'POST /api/test': b => task('test', l => (b.path === 'service' ? forge.testService(String(b.workspaceId ?? '').trim(), l) : forge.testDesktop(l))),
   };

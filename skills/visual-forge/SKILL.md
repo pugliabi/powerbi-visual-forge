@@ -19,6 +19,19 @@ Run commands as `node <repo>/apps/cli/src/main.ts <command>`, or `visual-forge <
 5. **Build it.** `visual-forge build` writes `dist/<name>.pbiviz`. The first build installs Microsoft's visual tools once.
 6. **Try it in Power BI.** `visual-forge test --desktop` opens a real report with the visual, a chart and a slicer on dummy data.
 
+## Guides
+
+Read the one that fits before you act.
+
+| When | Read |
+|---|---|
+| Working out what a description, picture or sketch means | [understanding-the-request.md](references/understanding-the-request.md) |
+| Choosing or comparing charts | [choosing-a-chart.md](references/choosing-a-chart.md) |
+| Changing a layout | [editing-the-layout.md](references/editing-the-layout.md) |
+| Selecting, cross-filtering, dragging a range | [clicks-and-filters.md](references/clicks-and-filters.md) |
+| Drawing what charts cannot | [custom-drawing.md](references/custom-drawing.md) |
+| A build, Desktop or workspace problem | [fixing-power-bi-problems.md](references/fixing-power-bi-problems.md) |
+
 Stop and ask when the user has not said which fields the visual takes. Everything else has a sensible default you can show and change.
 
 ## Changing a visual
@@ -36,27 +49,7 @@ Try these in order.
 3. A `chart` region with a full `vegaLite` spec.
 4. A `custom` region: a D3 module in `regions/`.
 
-A custom region module looks like this.
-
-```ts
-import * as d3 from 'd3';
-import type { KernelContext, RegionModule } from '@visual-forge/kernel';
-
-export const render: RegionModule['render'] = (el, region, ctx: KernelContext) => {
-  const svg = d3.select(el).append('svg').attr('width', el.clientWidth).attr('height', el.clientHeight);
-  svg.selectAll('circle').data(ctx.rows).join('circle')
-    .attr('cx', (_d, i) => 12 + i * 20).attr('cy', el.clientHeight / 2).attr('r', 8)
-    .attr('fill', ctx.theme.palette[0]!)
-    .attr('opacity', d => (!ctx.selected?.length || ctx.selected.includes(d.__row) ? 1 : 0.3))
-    .on('click', (event, d) => ctx.select([d.__row], event.ctrlKey));
-};
-```
-
-- `ctx.rows` are flat rows keyed by field id, with a `__row` number. Dates are `Date` objects. Values can be null.
-- `ctx.selected` lists the `__row` numbers picked in this visual. Clicking the same thing again clears it.
-- Colours and font come from `ctx.theme`, options from `ctx.settings` and `region.options`.
-- It runs again from scratch on every update.
-- It may import only `d3`. `window`, `document`, network calls, `eval`, raw HTML and anything outside `el` fail the build.
+[custom-drawing.md](references/custom-drawing.md) has the module's shape, what it receives and what the checks refuse.
 
 ## Limits to tell the user about
 

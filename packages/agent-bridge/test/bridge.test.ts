@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validateAll } from '@visual-forge/builder';
 import { LocalFolderStore } from '@visual-forge/store';
-import { checkAgent, homeSettings, loadAgent, runTask, saveSettings, toAgent, type Task } from '../src/index.ts';
+import { checkAgent, homeSettings, loadAgent, runTask, saveSettings, toAgent, type AskTask, type Task } from '../src/index.ts';
+import { readReply } from '../src/ask.ts';
 import { example } from '../../../tests/examples.ts';
 
 const agent = toAgent({ command: `"${process.execPath}" "${fileURLToPath(new URL('./fake-agent.mjs', import.meta.url))}" {prompt}` });
@@ -81,6 +82,59 @@ describe('runTask', () => {
     const r = await run('region', { kind: 'custom-region', regionId: 'main', module: 'regions/main.ts', instruction: 'x' });
     expect(r).toMatchObject({ ok: true, attempts: 2 });
     expect(await store.readText((await store.list('.forge/tasks')).find(p => p.endsWith('errors.md'))!)).toContain('fetch');
+  });
+});
+
+describe('ask', () => {
+  const ask = (more: Partial<AskTask> = {}): AskTask => ({ kind: 'ask', step: 'refine', message: 'hello & "you"', turns: [], fields: spec.fields, issues: [], candidates: [], ...more });
+  const file = async (name: string) => store.readText((await store.list('.forge/tasks')).find(p => p.endsWith(name)) ?? 'none');
+
+  it('answers without touching anything, and keeps proposals on screen', async () => {
+    await store.write('candidates/1.spec.json', 'old');
+    const r = await run('answer', ask());
+    expect(r).toMatchObject({ ok: true, attempts: 1, warnings: [], candidates: [], reply: { text: 'You said: hello & "you"', next: 'build' } });
+    expect(r.spec).toBeUndefined();
+    expect(await store.readSpec()).toEqual(spec);
+    expect(await store.readText('candidates/1.spec.json')).toBe('old');
+    expect(await store.readText('forge-reply.json')).toBeUndefined();
+    expect(await store.readText('.forge/runs.log')).not.toContain('hello');
+  });
+  it('gives the agent the guides for the step, the error and the conversation', async () => {
+    await run('question', ask({ step: 'build', error: 'pbiviz package failed', turns: [{ role: 'user', text: 'first' }, { role: 'agent', text: 'second' }] }));
+    const task = (await file('task.md'))!;
+    expect(task).toMatch(/Read first: `[^`]+fixing-power-bi-problems\.md`\./);
+    expect(task).toMatch(/custom-drawing\.md`: Writing a custom region/);
+    expect(await file('error.txt')).toBe('pbiviz package failed');
+    expect(await file('conversation.md')).toMatch(/User\n\nfirst[\s\S]*You\n\nsecond/);
+    expect(await file('guides/clicks-and-filters.md')).toContain('asFilter');
+  });
+  it('changes the layout, or proposes on the first screen', async () => {
+    expect(await run('change', ask())).toMatchObject({ ok: true, spec: { name: 'Changed by ask' }, reply: { next: 'test' } });
+    await store.saveSpec(spec);
+    expect((await run('good', ask({ step: 'start' }))).candidates).toHaveLength(2);
+    expect(await store.readSpec()).toEqual(spec);
+  });
+  it('refuses a layout change on the first screen, and both kinds at once', async () => {
+    for (const [mode, step, why] of [['change', 'start', /Leave spec\.json/], ['both', 'refine', /not both/]] as const) {
+      const r = await run(mode, ask({ step }));
+      expect(r).toMatchObject({ ok: false, attempts: 2 });
+      expect(r.error).toMatch(why);
+      expect(await store.readSpec()).toEqual(spec);
+      expect(await store.list('candidates')).toEqual([]);
+    }
+  });
+  it('asks again when there is no reply', async () => {
+    expect(await run('no-reply', ask())).toMatchObject({ ok: true, attempts: 2, reply: { text: 'Now I answer.' } });
+  });
+  it('never overwrites region code, so undo works, and drops modules nothing uses', async () => {
+    await store.write('regions/dots.ts', 'export function render() {}');
+    const r = await run('rewrite-region', ask());
+    expect(r).toMatchObject({ ok: true, attempts: 2, spec: { regions: [{ module: 'regions/dots2.ts' }, ...spec.regions.slice(1).map(() => ({}))] } });
+    expect((await store.list('regions')).sort()).toEqual(['regions/dots.ts', 'regions/dots2.ts']);
+  });
+  it('checks the reply', () => {
+    for (const bad of [undefined, '{', '{}', '{"text":" "}', '{"text":"a","choices":"b"}', JSON.stringify({ text: 'a', choices: ['1', '2', '3', '4', '5'] }), 'null']) expect(readReply(bad)).toHaveProperty('problem');
+    expect(readReply('{"text":" a ","next":"rm","choices":[]}')).toEqual({ reply: { text: 'a' } });
   });
 });
 

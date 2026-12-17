@@ -112,12 +112,11 @@ function SettingList({ spec, commit, only }: { spec: LayoutSpec; commit: Commit;
 // ---- One region ---------------------------------------------------------------------------------
 
 interface RegionProps {
-  spec: LayoutSpec; region: Region; agent?: string; commit: Commit;
-  onRemove(): void; onDone(): void; onAsk(text: string): Promise<boolean>;
+  spec: LayoutSpec; region: Region; agent?: boolean; commit: Commit;
+  onRemove(): void; onDone(): void; onAsk(): void;
 }
 
 export function RegionProperties({ spec, region, agent, commit, onRemove, onDone, onAsk }: RegionProps) {
-  const [ask, setAsk] = useState('');
   const set = (change: object, wait = 0) => commit(updateRegion(spec, region.id, r => ({ ...r, ...change }) as Region), wait);
   return (
     <>
@@ -139,10 +138,8 @@ export function RegionProperties({ spec, region, agent, commit, onRemove, onDone
       <SettingList spec={spec} commit={commit} only={region.id} />
       {agent && (region.type === 'custom' || region.type === 'chart') && (
         <>
-          <Subtitle2 as="h3">{region.type === 'custom' ? 'Change the code' : 'Draw something else here'}</Subtitle2>
-          <p className="hint">{agent} writes a D3 module for this region. Use it for what the chart types cannot draw.</p>
-          <Textarea aria-label="What this region should draw" value={ask} onChange={(_, d) => setAsk(d.value)} placeholder="A gauge with a needle that points at the total" />
-          <Button disabled={!ask.trim()} onClick={() => void onAsk(ask).then(ok => ok && setAsk(''))}>Write it</Button>
+          <p className="hint">The assistant can draw what the chart types cannot, such as a gauge.</p>
+          <Button onClick={onAsk}>{region.type === 'custom' ? 'Ask for a change' : 'Ask for something else here'}</Button>
         </>
       )}
     </>

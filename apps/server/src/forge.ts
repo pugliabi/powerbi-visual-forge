@@ -1,7 +1,7 @@
 /** Everything you can do to one visual. The command line and the studio both call this. */
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
-import { loadAgent, runTask, type Agent, type Candidate, type Task, type TaskResult } from '@visual-forge/agent-bridge';
+import { loadAgent, runTask, type Agent, type Candidate, type Reply, type Step, type Task, type TaskResult } from '@visual-forge/agent-bridge';
 import { BuildError, buildVisual, bundleRegions, lintRegion, PbivizCliPackager, validateAll, type ForgeFile, type Log, type Packager } from '@visual-forge/builder';
 import { generateRows, rowsFromCsv } from '@visual-forge/dummy-data';
 import { parseFields, relaxUnusedFields, sketchToSpec, starterSpec, toId, type Field, type Issue, type LayoutSpec, type Row, type Sketch } from '@visual-forge/spec';
@@ -137,6 +137,47 @@ export class Forge {
     return this.task({ kind: 'propose', ...input, fields: input.fields ?? (await this.spec()).fields }, log);
   }
 
+  /** The conversation in the Ask panel, oldest first. */
+  async chat(): Promise<ChatEntry[]> {
+    try { return JSON.parse((await this.store.readText(CHAT)) ?? '[]') as ChatEntry[]; } catch { return []; }
+  }
+  clearChat(): Promise<void> { return this.store.remove(CHAT); }
+
+  /** One message to the assistant. It answers, asks back, changes the layout or writes proposals. */
+  async ask(input: AskInput, log: Log = () => {}): Promise<TaskResult> {
+    const message = input.message?.trim() || (input.image ? 'Make a visual like this picture.' : input.sketch ? 'Make a visual from my sketch.' : '');
+    if (!message) throw new Error('Type a message, or add a picture.');
+    const [spec, chat] = [await this.spec(), await this.chat()];
+    const recent = chat.slice(-TURNS);
+
+    let image = input.image;
+    let picture: string | undefined;
+    if (image) {
+      picture = `inputs/upload${/\.[A-Za-z]+$/.exec(image.name)?.[0] ?? '.png'}`;
+      await this.store.write(picture, image.bytes);
+    } else {
+      // An answer to "which part of the picture?" still needs the picture.
+      const path = recent.findLast(c => c.picture)?.picture;
+      const bytes = path && (await this.store.readBytes(path));
+      if (bytes) image = { name: path, bytes };
+    }
+    const result = await this.task({
+      kind: 'ask', step: input.step, message, image, sketch: input.sketch, error: input.error?.slice(-8000),
+      turns: recent.map(({ role, text }) => ({ role, text })), fields: input.fields ?? spec.fields, region: spec.regions.find(r => r.id === input.regionId),
+      issues: await this.validate(spec), candidates: (await this.candidates()).map(c => c.spec),
+    }, log);
+    if (!result.ok) return result;
+
+    if (result.spec) await this.store.saveSpec(result.spec);
+    const did = result.spec ? 'changed' : result.candidates.length ? 'proposed' : undefined;
+    const entries: ChatEntry[] = [
+      { role: 'user', text: message, ...(picture ? { picture } : {}) },
+      { role: 'agent', ...result.reply!, ...(did ? { did } : {}), ...(result.spec ? { version: (await this.store.history()).versions } : {}) },
+    ];
+    await this.store.write(CHAT, toJson([...chat, ...entries].slice(-100)));
+    return result;
+  }
+
   async candidates(): Promise<Candidate[]> {
     const out: Candidate[] = [];
     for (const path of await this.store.list('candidates')) {
@@ -225,5 +266,17 @@ export class Forge {
 export interface ProposeInput { fields?: Field[]; description?: string; image?: { name: string; bytes: Uint8Array }; sketch?: Sketch }
 export type TestResult = { path: 'desktop'; project: string; note?: string } | { path: 'service'; published: Published };
 export const NO_AGENT = 'No agent is set up. Choose one in Settings, or run: visual-forge agent claude-code (or codex, or copilot).';
+export interface AskInput { message?: string; step: Step; regionId?: string; error?: string; fields?: Field[]; image?: { name: string; bytes: Uint8Array }; sketch?: Sketch }
+export interface ChatEntry extends Reply {
+  role: 'user' | 'agent';
+  /** A picture the user sent with it, as a path in the project. */
+  picture?: string;
+  did?: 'changed' | 'proposed';
+  /** How many versions there were after the change. While that is still so, undo takes back exactly this. */
+  version?: number;
+}
+const CHAT = '.forge/chat.json';
+/** How many earlier messages the agent sees. */
+const TURNS = 12;
 export const SLOT = '.forge/slot.pbiviz';
 

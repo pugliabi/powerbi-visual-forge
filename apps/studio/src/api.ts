@@ -9,6 +9,7 @@ export interface Project {
   issues: { gate: string; path: string; message: string }[];
   history: { versions: number; canUndo: boolean; canRedo: boolean };
   candidates: Candidate[];
+  chat: ChatEntry[];
   agent: { name?: string; hint?: string };
   sample: Sample;
   regionScript: string;
@@ -22,7 +23,9 @@ export type SignIn = 'subscription' | 'api-key';
 export interface AgentChoice { preset?: string; signIn: SignIn; model?: string }
 export interface AgentStatus { id: string; label: string; version?: string; account: string; signedIn?: boolean; plan?: string; login: string; key: string; keySet: boolean }
 export interface AgentSettings extends AgentChoice { /** The user's own command line, from the file. */ command?: string; agents: AgentStatus[]; /** The open visual has a settings file of its own. */ overridden: boolean }
-export interface TaskResult { ok: boolean; candidates: Candidate[]; spec?: LayoutSpec; warnings: string[]; error?: string }
+export interface ChatEntry { role: 'user' | 'agent'; text: string; choices?: string[]; next?: 'test' | 'build'; picture?: string; did?: 'changed' | 'proposed'; version?: number }
+export interface AskInput { message: string; step: string; regionId?: string; error?: string; fields?: Field[]; sketch?: Sketch; image?: { name: string; data: string } }
+export interface TaskResult { ok: boolean; candidates: Candidate[]; spec?: LayoutSpec; error?: string }
 export type TestResult =
   | { path: 'desktop'; project: string; note?: string }
   | { path: 'service'; published: { webUrl: string; embedUrl: string; reportId: string; embedToken?: string } };
@@ -64,9 +67,8 @@ export const api = {
   redo: () => call<Project>('POST', 'redo', {}),
   useSketch: (sketch: Sketch, fields: Field[]) => call<Project>('POST', 'sketch', { sketch, fields }),
   accept: (path: string) => call<Project>('POST', 'accept', { path }),
-  propose: (input: { fields: Field[]; description?: string; image?: { name: string; data: string }; sketch?: Sketch }) => call<TaskResult>('POST', 'propose', input),
-  revise: (instruction: string) => call<TaskResult>('POST', 'revise', { instruction }),
-  customRegion: (regionId: string, instruction: string) => call<TaskResult>('POST', 'custom-region', { regionId, instruction }),
+  ask: (input: AskInput) => call<TaskResult>('POST', 'ask', input),
+  clearChat: () => call<Project>('POST', 'chat/clear', {}),
   build: () => call<{ path: string; bytes: number; seconds: number }>('POST', 'build', {}),
   test: (path: 'desktop' | 'service', workspaceId?: string) => call<TestResult>('POST', 'test', { path, workspaceId }),
 };

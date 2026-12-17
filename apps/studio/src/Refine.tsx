@@ -18,13 +18,11 @@ export function regionLabel(r: Region): string {
   return { text: 'Text', kpi: 'Big number', shape: 'Shape', custom: 'Custom region' }[r.type];
 }
 
-export function Refine({ project, log, busy, run, save }: Shared) {
+export function Refine({ project, busy, save, mode, setMode, context, setFocus, openAsk }: Shared) {
   const [draft, setDraft] = useState<LayoutSpec>(project.spec);
   const [selected, setSelected] = useState<string>();
-  const [mode, setMode] = useState<'design' | 'report'>('design');
   const [theme, setTheme] = useState<ThemeName>('light');
   const [empty, setEmpty] = useState(false);
-  const [instruction, setInstruction] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
 
   const rows = useMemo(() => toRows(project.sample, project.spec.fields), [project.sample, project.spec.fields]);
@@ -64,14 +62,11 @@ export function Refine({ project, log, busy, run, save }: Shared) {
     setSelected(made.id);
   };
   const remove = (id: string) => { commit(removeRegion(draft, id)); setSelected(undefined); };
-  const ask = async () => {
-    if (!(await flush())) return;
-    const ok = await run(async () => {
-      const r = await api.revise(instruction);
-      if (!r.ok) throw new Error(r.error);
-    });
-    if (ok) setInstruction(now => (now === instruction ? '' : now)); // keep what was typed since
-  };
+  // What the Ask panel needs to know: which region "this" is, and that nothing typed is still unsaved.
+  context.current.flush = () => flushRef.current();
+  const label = region && regionLabel(region);
+  useEffect(() => { setFocus(region && label ? { id: region.id, label } : undefined); }, [region?.id, label, setFocus]);
+  useEffect(() => () => { setFocus(undefined); context.current.flush = undefined; }, [setFocus, context]);
 
   return (
     <div className="refine">
@@ -112,24 +107,13 @@ export function Refine({ project, log, busy, run, save }: Shared) {
         {errors.map(e => <p key={e} className="problem" role="alert">{e}</p>)}
         {mode === 'report' && <p className="hint">Click a mark, drag across a chart, or use the bar chart and the list. They filter each other the way they will in Power BI.</p>}
 
-        <form className="ask" onSubmit={e => { e.preventDefault(); void ask(); }}>
-          <Textarea className="grow" rows={2} value={instruction} disabled={!project.agent.name || locked} onChange={(_, d) => setInstruction(d.value)}
-            aria-label="Ask for a change" onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && instruction.trim()) void ask(); }}
-            placeholder={project.agent.name ? `Ask ${project.agent.name} for a change, such as "put the total under the title"` : project.agent.hint} />
-          <Button type="submit" appearance="primary" icon={<SendRegular />} disabled={!project.agent.name || locked || !instruction.trim()}>Ask</Button>
-        </form>
-        {(busy === 'revise' || busy === 'custom-region') && <TaskLog label={`${project.agent.name} is working on it`} log={log} />}
       </section>
 
       <aside className="panel props" aria-label="Properties">
         <fieldset disabled={locked}>
           {region
-            ? <RegionProperties key={region.id} spec={draft} region={region} agent={project.agent.name} commit={commit} onRemove={() => remove(region.id)} onDone={() => setSelected(undefined)}
-                onAsk={text => run(async () => {
-                  await flush();
-                  const r = await api.customRegion(region.id, text);
-                  if (!r.ok) throw new Error(r.error);
-                })} />
+            ? <RegionProperties key={region.id} spec={draft} region={region} agent={!!project.agent.name} commit={commit} onRemove={() => remove(region.id)} onDone={() => setSelected(undefined)}
+                onAsk={() => openAsk({ text: region.type === 'custom' ? 'Change how this is drawn: ' : 'Draw this another way: ' })} />
             : <VisualProperties spec={draft} commit={commit} onSelect={setSelected} />}
         </fieldset>
       </aside>

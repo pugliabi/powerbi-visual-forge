@@ -5,13 +5,15 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import type { Packager } from '@visual-forge/builder';
+import { BuildError, type Packager } from '@visual-forge/builder';
 import { Forge, startServer, type StudioServer } from '@visual-forge/server';
 import { closeBrowser, openPage } from './harness.ts';
 
 // Packaging for real is the build test's job. This one only has to look like a package.
+let failBuild = false;
 const packager: Packager = {
   async package(files) {
+    if (failBuild) throw new BuildError('package', 'no luck', 'line 7 is wrong');
     const { visual } = JSON.parse(String(files['pbiviz.json']));
     const zip = new JSZip();
     zip.file('package.json', JSON.stringify({ visual, resources: [{ file: 'resources/v.json' }] }));
@@ -37,6 +39,10 @@ beforeAll(async () => {
 afterAll(async () => { delete process.env.FAKE_AGENT; await closeBrowser(); await studio.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5 }); });
 
 const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
+async function say(text: string) {
+  await page.getByRole('textbox', { name: 'Message' }).fill(text);
+  await page.getByRole('button', { name: 'Send' }).click();
+}
 const spec = async () => JSON.parse(await readFile(join(dir, 'spec.json'), 'utf8'));
 const frame = (title: string) => page.frameLocator(`iframe[title="${title}"]`);
 async function drag(from: [number, number], to: [number, number]) {
@@ -123,8 +129,7 @@ it('reloads when spec.json is edited by hand, and says so when the edit is broke
 it('asks the agent, shows proposals and accepts one', async () => {
   process.env.FAKE_AGENT = 'good';
   await tab('Start');
-  await page.getByRole('textbox', { name: 'In your words' }).fill('a line over time');
-  await page.getByRole('button', { name: 'Show me layouts' }).click();
+  await say('a line over time');
   await expect.poll(() => page.getByRole('button', { name: 'Use this one' }).count(), { timeout: 10_000 }).toBe(2);
   await expect.poll(() => frame('Preview of Two').locator('svg').count()).toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/studio-candidates.png' });
@@ -132,14 +137,55 @@ it('asks the agent, shows proposals and accepts one', async () => {
   await expect.poll(async () => (await spec()).name).toBe('Two');
   expect((await spec()).rationale).toBeUndefined();
 
-  process.env.FAKE_AGENT = 'revise';
-  await page.getByRole('textbox', { name: 'Ask for a change' }).fill('Renamed by agent');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect.poll(async () => (await spec()).name).toBe('Renamed by agent');
+  process.env.FAKE_AGENT = 'change';
+  await say('Rename it');
+  await expect.poll(async () => (await spec()).name).toBe('Changed by ask');
+  await page.getByText('I renamed it.').waitFor();
+  await page.screenshot({ path: 'test-results/studio-ask.png' });
+  await page.getByRole('button', { name: 'Undo this change' }).click();
+  await expect.poll(async () => (await spec()).name).toBe('Two');
+  await expect.poll(() => page.getByRole('button', { name: 'Undo this change' }).count()).toBe(0);
+});
+
+it('asks back, and an offered answer is sent as the next message', async () => {
+  process.env.FAKE_AGENT = 'question';
+  await say('add a brush');
+  const choice = page.getByRole('button', { name: 'Yes, the page' });
+  await choice.waitFor();
+  process.env.FAKE_AGENT = 'answer';
+  await choice.click();
+  await page.getByText('You said: Yes, the page').waitFor();
+  expect(await choice.count()).toBe(0);
+  // It survives a reload, and goes when asked.
+  await page.reload();
+  await page.getByText('You said: Yes, the page').waitFor();
+  await page.getByRole('button', { name: 'Go to Build and test' }).click();
+  await page.getByRole('button', { name: 'Build the visual' }).waitFor();
+  await page.getByRole('button', { name: 'New conversation' }).click();
+  await expect.poll(() => page.locator('.turn').count()).toBe(0);
+});
+
+it('keeps the message when the agent fails, and does not offer its own help for that', async () => {
   process.env.FAKE_AGENT = 'crash';
-  await page.getByRole('textbox', { name: 'Ask for a change' }).fill('x');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await say('x');
   await expect.poll(() => page.locator('.banner').innerText().catch(() => '')).toContain('not signed in');
+  expect(await page.getByRole('textbox', { name: 'Message' }).inputValue()).toBe('x');
+  expect(await page.getByRole('button', { name: 'Ask for help' }).count()).toBe(0);
+});
+
+it('offers help with a failed build and sends the error along', async () => {
+  failBuild = true;
+  await tab('Build and test');
+  await page.getByRole('button', { name: 'Build the visual' }).click();
+  await page.getByRole('button', { name: 'Ask for help' }).click();
+  failBuild = false;
+  await page.getByText('About the error:').waitFor();
+  await page.screenshot({ path: 'test-results/studio-help.png' });
+  process.env.FAKE_AGENT = 'answer';
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('You said: What went wrong').waitFor();
+  const errors = (await forge.store.list('.forge/tasks')).filter(p => p.endsWith('error.txt'));
+  expect(await forge.store.readText(errors.at(-1)!)).toMatch(/no luck[\s\S]*line 7 is wrong/);
 });
 
 it('builds and downloads', async () => {

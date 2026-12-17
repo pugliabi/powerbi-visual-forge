@@ -59,7 +59,7 @@ async function install(): Promise<void> {
 
 async function copyApp(): Promise<void> {
   const skip = new Set(['node_modules', 'test', 'dist']);
-  for (const path of ['package.json', 'package-lock.json', 'apps/cli', 'apps/server', 'apps/studio/package.json', 'packages', 'skills']) {
+  for (const path of ['package.json', 'package-lock.json', 'apps/cli', 'apps/server', 'apps/studio/package.json', 'packages', 'skills', 'examples']) {
     // The server compares file times to decide whether the studio needs building, so keep them.
     await cp(join(repo, path), join(target, path), { recursive: true, preserveTimestamps: true, filter: from => !skip.has(basename(from)) });
   }

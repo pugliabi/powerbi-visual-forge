@@ -83,7 +83,7 @@ it('a click on any empty space clears the range, and a pick elsewhere keeps the 
   let box = await brush();
   await page.mouse.click(box.x + box.width * 0.9, box.y + box.height - 3); // under the axis
   await expect.poll(lit).toBe(48);
-  expect(await brushWidth()).toBeLessThan(5);
+  await expect.poll(brushWidth).toBeLessThan(5);
 
   box = await brush();
   await frame.getByRole('button', { name: 'pick' }).click();
@@ -91,7 +91,7 @@ it('a click on any empty space clears the range, and a pick elsewhere keeps the 
   expect(await brushWidth()).toBeGreaterThan(50);
   await frame.locator('[data-vf-region=title]').click({ position: { x: 5, y: 5 } });
   await expect.poll(lit).toBe(48);
-  expect(await brushWidth()).toBeLessThan(5);
+  await expect.poll(brushWidth).toBeLessThan(5);
 });
 
 it('the bar chart and the slicer filter the visual', async () => {

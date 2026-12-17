@@ -8,9 +8,13 @@ const task = /Read (\S+)\/task\.md/.exec(prompt)[1];
 const retry = existsSync(`${task}/errors.md`);
 const good = name => JSON.parse(readFileSync(`${task}/examples/${name}.spec.json`, 'utf8'));
 const put = (path, value) => writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value, null, 2));
-mkdirSync('candidates', { recursive: true });
+const asked = existsSync(`${task}/message.txt`);
+const reply = value => put('forge-reply.json', value);
 
-const propose = (a, b) => { put('candidates/1.spec.json', a); put('candidates/2.spec.json', b); };
+const propose = (a, b) => {
+  mkdirSync('candidates', { recursive: true });
+  if (asked) reply({ text: 'Here are two.' });
+  put('candidates/1.spec.json', a); put('candidates/2.spec.json', b); };
 const one = { ...good('range-slicer-line'), rationale: 'Shows the trend.' };
 const bad = { ...one, regions: [{ ...one.regions[0], box: { x: 0, y: 0, w: 3, h: 1 } }, ...one.regions.slice(1)] };
 
@@ -23,6 +27,14 @@ switch (mode) {
   case 'crash': console.error('not signed in'); process.exit(3); break;
   case 'slow': await new Promise(r => setTimeout(r, 60_000)); break;
   case 'revise': { const s = JSON.parse(readFileSync('spec.json', 'utf8')); s.name = readFileSync(`${task}/instruction.txt`, 'utf8'); put('spec.json', s); break; }
+  case 'answer': reply({ text: `You said: ${readFileSync(`${task}/message.txt`, 'utf8')}`, next: 'build' }); break;
+  case 'question': reply({ text: 'Should dragging filter the page?', choices: ['Yes, the page', 'Only highlight'] }); break;
+  case 'change': { const s = JSON.parse(readFileSync('spec.json', 'utf8')); s.name = 'Changed by ask'; put('spec.json', s); reply({ text: 'I renamed it.', next: 'test' }); break; }
+  case 'both': put('spec.json', { ...one, name: 'Both', rationale: undefined }); propose(one, one); break;
+  case 'no-reply': if (retry) reply({ text: 'Now I answer.' }); break;
+  case 'rewrite-region': mkdirSync('regions', { recursive: true }); put(retry ? 'regions/dots2.ts' : 'regions/dots.ts', 'export function render(el: HTMLElement) { el.textContent = "new"; }');
+    { const s = JSON.parse(readFileSync('spec.json', 'utf8')); s.name = 'Dots'; s.regions[0] = { id: s.regions[0].id, type: 'custom', box: s.regions[0].box, module: retry ? 'regions/dots2.ts' : 'regions/dots.ts', fields: s.fields.map(f => f.id) }; put('spec.json', s); }
+    put('regions/unused.ts', 'export const render = () => {};'); reply({ text: 'Done.' }); break;
   case 'revise-bad': put('spec.json', bad); break;
   case 'region': {
     const s = JSON.parse(readFileSync('spec.json', 'utf8'));

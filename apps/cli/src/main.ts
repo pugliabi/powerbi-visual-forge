@@ -5,7 +5,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { agentStatus, BuildError, checkAgent, doctor, folderName, Forge, homeSettings, saveSettings, startServer, toAgent, type SignIn } from '@visual-forge/server';
+import { agentStatus, BuildError, checkAgent, doctor, folderName, Forge, homeSettings, saveSettings, startServer, STEPS, toAgent, type SignIn } from '@visual-forge/server';
 
 const HELP = `Power BI Visual Forge
 
@@ -17,6 +17,8 @@ const HELP = `Power BI Visual Forge
                                              Ask your agent for two or three layouts
   visual-forge accept <n>                    Make proposal n the current layout
   visual-forge revise "<instruction>"        Ask your agent to change the layout
+  visual-forge ask "<message>" [--step start|candidates|refine|build] [--image <file>]
+                                             Talk to the assistant. It answers, asks back, or changes the layout
   visual-forge region <id> "<instruction>"   Ask your agent to write a custom D3 region
   visual-forge validate                      Check spec.json and the custom regions
   visual-forge build                         Package dist/<name>.pbiviz
@@ -50,7 +52,7 @@ function parse() {
         describe: { type: 'string' }, image: { type: 'string' }, sketch: { type: 'string' },
         desktop: { type: 'boolean' }, service: { type: 'boolean' }, workspace: { type: 'string' },
         open: { type: 'boolean', default: true }, port: { type: 'string' },
-        'sign-in': { type: 'string' }, model: { type: 'string' }, check: { type: 'boolean' },
+        'sign-in': { type: 'string' }, model: { type: 'string' }, check: { type: 'boolean' }, step: { type: 'string' },
       },
     });
   } catch (e) {
@@ -132,6 +134,17 @@ const commands: Record<string, () => Promise<void>> = {
     const r = await (await open()).revise(need(rest[0], 'Say what to change'), say);
     if (!r.ok) throw new Error(r.error);
     done(r, 'Changed spec.json.');
+  },
+
+  async ask() {
+    const step = STEPS.find(s => s === (o.step ?? 'refine'));
+    if (!step) throw new Error(`Unknown step "${o.step}". Use ${STEPS.join(', ')}.`);
+    const image = o.image ? { name: basename(o.image), bytes: new Uint8Array(await readFile(o.image)) } : undefined;
+    const r = await (await open()).ask({ message: rest[0], step, image }, say);
+    if (!r.ok) throw new Error(r.error);
+    const { text, choices } = r.reply!;
+    const did = r.spec ? '\n\nChanged spec.json.' : r.candidates.length ? `\n\n${r.candidates.map((c, i) => `${i + 1}. ${c.spec.name}: ${c.spec.rationale}`).join('\n')}\nPick one with: visual-forge accept <n>` : '';
+    done(r, `${text}${choices ? `\n${choices.map(c => `  - ${c}`).join('\n')}` : ''}${did}`);
   },
 
   async region() {

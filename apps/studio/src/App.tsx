@@ -1,10 +1,11 @@
 import {
   Button, createDarkTheme, createLightTheme, FluentProvider, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Tooltip, type BrandVariants,
 } from '@fluentui/react-components';
-import { ArrowRedoRegular, ArrowUndoRegular, DismissRegular, HomeRegular, SettingsRegular } from '@fluentui/react-icons';
-import type { LayoutSpec } from '@visual-forge/spec';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, listen, type Home as HomeData, type Project } from './api.ts';
+import { ArrowRedoRegular, ArrowUndoRegular, DismissRegular, HomeRegular, SettingsRegular, SparkleRegular } from '@fluentui/react-icons';
+import type { Field, LayoutSpec, Sketch } from '@visual-forge/spec';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { api, ApiError, listen, type Home as HomeData, type Project } from './api.ts';
+import { AskPanel, type Seed } from './AskPanel.tsx';
 import { Build } from './Build.tsx';
 import { Candidates } from './Candidates.tsx';
 import { Home } from './Home.tsx';
@@ -28,17 +29,38 @@ export interface Shared {
   log: string[];
   busy: string | null;
   go(screen: Screen): void;
-  run(work: () => Promise<Project | void>): Promise<boolean>;
+  /** `askable: false` for failures the assistant cannot help with, because it is what failed. */
+  run(work: () => Promise<Project | void>, askable?: boolean): Promise<boolean>;
   save(spec: LayoutSpec): Promise<boolean>;
   openSettings(): void;
+  /** Opens the Ask panel with something typed. The user sends it. */
+  openAsk(seed?: Omit<Seed, 'id'>): void;
+  /** What the screens know and the Ask panel sends along. Read when a message is sent. */
+  context: RefObject<AskContext>;
+  /** The region selected on Refine. */
+  focus?: { id: string; label: string };
+  setFocus(region?: { id: string; label: string }): void;
+  mode: 'design' | 'report';
+  setMode(mode: 'design' | 'report'): void;
 }
+export interface AskContext { fields?: Field[]; sketch?: Sketch; flush?(): Promise<boolean> }
+const ASK_OPEN = 'visual-forge.ask-open';
 
 export function App() {
   const prefersDark = useMedia('(prefers-color-scheme: dark)');
   const [project, setProject] = useState<Project>();
   const [home, setHome] = useState<HomeData>();
   const [screen, setScreen] = useState<Screen>();
-  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<{ text: string; output?: string; askable: boolean }>();
+  const setError = useCallback((text?: string) => setFailure(text ? { text, askable: false } : undefined), []);
+  const error = failure?.text;
+  const [askOpen, setAskOpen] = useState(() => localStorage.getItem(ASK_OPEN) !== 'no');
+  const showAsk = useCallback((open: boolean) => { localStorage.setItem(ASK_OPEN, open ? 'yes' : 'no'); setAskOpen(open); }, []);
+  const [seed, setSeed] = useState<Seed>();
+  const openAsk = useCallback((s?: Omit<Seed, 'id'>) => { if (s) setSeed({ ...s, id: Date.now() }); showAsk(true); }, [showAsk]);
+  const context = useRef<AskContext>({});
+  const [focus, setFocus] = useState<{ id: string; label: string }>();
+  const [mode, setMode] = useState<'design' | 'report'>('design');
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
@@ -52,7 +74,7 @@ export function App() {
     // A new project opens on Start. One with work in it opens where the work is.
     setScreen(s => s ?? (p.history.versions > 1 ? 'refine' : 'start'));
   }, []);
-  const showHome = useCallback((h: HomeData) => { setProject(undefined); setScreen(undefined); setLog([]); setHome(h); }, []);
+  const showHome = useCallback((h: HomeData) => { setProject(undefined); setScreen(undefined); setLog([]); setSeed(undefined); setMode('design'); context.current = {}; setHome(h); }, []);
   const latest = useRef(0);
   /** Events can come faster than answers. Only the newest answer counts, or an old one could bring back a finished task. */
   const reload = useCallback(async () => {
@@ -63,7 +85,7 @@ export function App() {
       if (turn !== latest.current) return;
       if (p) show(p); else showHome(h);
     } catch (e) { if (turn === latest.current) setError((e as Error).message); }
-  }, [show, showHome]);
+  }, [show, showHome, setError]);
 
   useEffect(() => { void reload(); }, [reload]);
   useEffect(() => listen(e => {
@@ -71,15 +93,15 @@ export function App() {
     if (e.type === 'busy') { setBusy(e.task); if (e.task) setLog([]); }
     if (e.type === 'log') setLog(l => [...l.slice(-300), e.line]);
     if (e.type === 'invalid-edit') setError(e.message);
-  }), [reload]);
+  }), [reload, setError]);
 
-  const run = useCallback(async (work: () => Promise<Project | void>) => {
-    setError(undefined);
+  const run = useCallback(async (work: () => Promise<Project | void>, askable = true) => {
+    setFailure(undefined);
     try {
       const p = await work();
       if (p) show(p);
       return true;
-    } catch (e) { setError((e as Error).message); return false; }
+    } catch (e) { setFailure({ text: (e as Error).message, output: e instanceof ApiError ? e.output : undefined, askable }); return false; }
   }, [show]);
 
   /** Saves in order, so a quick second edit never lands before the first. */
@@ -102,7 +124,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings }, [project, log, busy, run, save, openSettings]);
+  const shared = useMemo(() => project && { project, log, busy, go: setScreen, run, save, openSettings, openAsk, context, focus, setFocus, mode, setMode },
+    [project, log, busy, run, save, openSettings, openAsk, focus, mode]);
   useEffect(() => { document.title = project ? `${project.forge.displayName} - Visual Forge` : 'Visual Forge'; }, [project]);
 
   return (
@@ -134,6 +157,7 @@ export function App() {
             <Tooltip content="Redo (Ctrl+Y)" relationship="label">
               <Button appearance="subtle" icon={<ArrowRedoRegular />} disabled={!shared.project.history.canRedo || !!busy} onClick={redo} />
             </Tooltip>
+            <Button appearance={askOpen ? 'secondary' : 'primary'} icon={<SparkleRegular />} aria-expanded={askOpen} onClick={() => showAsk(!askOpen)}>Ask</Button>
             <Tooltip content="Settings" relationship="label">
               <Button appearance="subtle" icon={<SettingsRegular />} onClick={openSettings} />
             </Tooltip>
@@ -141,9 +165,14 @@ export function App() {
           {error && (
             <MessageBar intent="error" layout="multiline" className="banner">
               <MessageBarBody className="pre">{error}</MessageBarBody>
-              <MessageBarActions containerAction={<Button appearance="transparent" aria-label="Dismiss" icon={<DismissRegular />} onClick={() => setError(undefined)} />} />
+              <MessageBarActions containerAction={<Button appearance="transparent" aria-label="Dismiss" icon={<DismissRegular />} onClick={() => setError(undefined)} />}>
+                {failure?.askable && shared.project.agent.name && (
+                  <Button onClick={() => openAsk({ text: 'What went wrong, and what should I do?', error: `${failure.text}\n\n${failure.output ?? ''}`.trim() })}>Ask for help</Button>
+                )}
+              </MessageBarActions>
             </MessageBar>
           )}
+          <div className="work">
           <main className="screen" key={shared.project.forge.guid}>
             {/* Start keeps its sketch while you look at other screens. */}
             <div className="keep" hidden={screen !== 'start'}><Start {...shared} /></div>
@@ -151,6 +180,8 @@ export function App() {
             {screen === 'refine' && <Refine {...shared} />}
             {screen === 'build' && <Build {...shared} />}
           </main>
+          <div className="ask-side" hidden={!askOpen}><AskPanel key={shared.project.forge.guid} {...shared} screen={screen} seed={seed} /></div>
+          </div>
         </>
       )}
     </FluentProvider>

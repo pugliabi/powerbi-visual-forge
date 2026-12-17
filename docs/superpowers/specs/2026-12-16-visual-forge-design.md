@@ -34,9 +34,9 @@ Three of his stated preferences shape the design:
 
 Four screens.
 
-1. **Start.** Three ways in: sketch on a blank canvas, describe in words, or upload an image. A field list is declared here (for example Date, Value, Series).
+1. **Start.** Three ways in: sketch on a blank canvas, describe in words, or upload an image. The last two go through the Ask panel (section 8). A field list is declared here (for example Date, Value, Series).
 2. **Did you mean this?** Two or three candidate layouts rendered live on dummy data, each with a one-line reason. Pick one. (The sketch path skips this screen, because the sketch already is the layout.)
-3. **Refine.** An editable canvas beside a properties panel. Drag and resize regions, change a chart type, rebind fields, toggle interactions. A text box asks the agent for changes in words. A Design/Test switch turns the canvas into the pretend report (section 7). Every accepted change is a saved version with undo.
+3. **Refine.** An editable canvas beside a properties panel. Drag and resize regions, change a chart type, rebind fields, toggle interactions. The Ask panel takes changes in words. A Design/Test switch turns the canvas into the pretend report (section 7). Every accepted change is a saved version with undo.
 4. **Build and test.** Validate, package, and open the real test report (section 9). Download the `.pbiviz`.
 
 The sketch path works with no AI at all. Describe, upload and "ask for a change" need an agent (section 8).
@@ -254,6 +254,19 @@ The studio never calls a model API. It runs the user's own agent as a command.
 | `propose` | description, image, or rough sketch, plus the field list | Two or three candidate specs, each with a one-line `rationale` |
 | `revise` | current spec, the user's canvas edits, an instruction in words | A new spec |
 | `custom-region` | spec, region id, an instruction | A module in `regions/` and an updated spec |
+| `ask` | a message, plus what the studio knows (below) | A reply, and at most one of: a new spec, or two or three candidates |
+
+### The Ask panel
+
+One conversation, on every screen, through the `ask` task. The studio uses only this task; `propose`, `revise` and `custom-region` stay for the command line.
+
+- **What the agent gets:** the screen, the message, the last 12 turns, the fields, the selected region, the sketch or picture, the proposals on screen, the layout's problems, and the error when the user pressed "Ask for help".
+- **What it answers with:** `forge-reply.json` holds the text, short answers to offer with a question, and a button to offer (the test report, or Build and test). The studio moves nothing forward by itself. The file sits in the project folder for the length of the task, because Codex cannot reliably create files in `.forge`.
+- **What it may change:** on Start and "Did you mean this?" only `candidates/`. Later, `spec.json` or `candidates/`, and new files in `regions/`. It may not overwrite a region module, so undo always works.
+- **Guides:** `skills/visual-forge/references/` has one short guide per topic: understanding the request, choosing a chart, editing the layout, clicks and filters, custom drawing, fixing Power BI problems. The bridge names the ones for the moment and lists the rest. They are plain files, so every agent can read them, and the skill uses the same ones.
+- **Memory:** `.forge/chat.json`, at most 100 entries.
+
+Left for later: a reviewer that looks at a picture of the visual, suggestion cards that need no AI, and a guide for replacing R and Python visuals.
 
 ### Configuration
 
@@ -278,7 +291,7 @@ Optional next to `preset`:
 
 The studio's Settings screen and `visual-forge agent` edit the home folder's file, show what is installed and signed in, and can check an agent by having it write one small file. That check is the only sure one: an agent can be signed in and still be refused a model or blocked by a company policy.
 
-With no agent configured, the describe, upload and "ask for a change" controls are disabled with a hint, and the sketch path still works end to end.
+With no agent configured, the Ask panel says so and links to Settings, and the sketch path still works end to end.
 
 ### The skill
 
@@ -336,6 +349,7 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 | `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder |
 | `visual-forge propose --describe "<text>" \| --image <file> \| --sketch <file>` | Runs the `propose` task |
 | `visual-forge accept <n>` | Makes proposal n the current spec |
+| `visual-forge ask "<message>" [--step <screen>] [--image <file>]` | Runs the `ask` task, as the Ask panel does |
 | `visual-forge revise "<instruction>"` | Runs the `revise` task on the current spec |
 | `visual-forge region <id> "<instruction>"` | Runs the `custom-region` task |
 | `visual-forge validate` | Runs gates 1 to 5 |

@@ -8,7 +8,7 @@ import { TaskLog } from './TaskLog.tsx';
 type Published = Extract<TestResult, { path: 'service' }>['published'];
 const WORKSPACE = 'visual-forge.workspace';
 
-export function Build({ project, log, busy, run }: Shared) {
+export function Build({ project, log, busy, run, openAsk }: Shared) {
   const [built, setBuilt] = useState<{ path: string; bytes: number; seconds: number }>();
   const [output, setOutput] = useState<string>();
   const [test, setTest] = useState<TestResult>();
@@ -38,6 +38,7 @@ export function Build({ project, log, busy, run }: Shared) {
         </div>
         {built && <p role="status">Built {project.forge.name}.pbiviz, {Math.round(built.bytes / 1024)} KB, in {built.seconds.toFixed(0)} seconds. It is also at <code>{built.path}</code> in the project folder.</p>}
         {(busy === 'build' || busy === 'test') && <TaskLog label={busy === 'build' ? 'Building' : 'Preparing the test report'} log={log} />}
+        {invalid && project.agent.name && <Button className="start-self" onClick={() => openAsk({ text: 'Fix what is wrong with the layout.' })}>Ask for a fix</Button>}
         {output && <pre className="output">{output}</pre>}
       </section>
 
