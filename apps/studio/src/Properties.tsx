@@ -1,10 +1,11 @@
 import { Button, Checkbox, Field as Labelled, Input, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Select, Subtitle2, Textarea, Tooltip } from '@fluentui/react-components';
 import { AddRegular, ArrowLeftRegular, DeleteRegular, PositionBackwardRegular, PositionForwardRegular } from '@fluentui/react-icons';
 import {
-  fieldListProblem, isChartKind, isSettingRef, listOf, moveRegion, tidy, toId, updateRegion, type Aggregate, type Channel, type Chart, type ChartRegion, type Color, type CustomRegion,
+  fieldListProblem, isChartKind, isSettingRef, listOf, moveRegion, tidy, toId, updateRegion, type Aggregate, type Channel, type Chart, type ChartRegion, type ChartTemplate, type Color, type CustomRegion,
   type Field, type KpiRegion, type LayoutSpec, type Mark, type Region, type Setting, type ShapeRegion, type Style, type TextRegion, type ThemeColor,
 } from '@visual-forge/spec';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { BetaVegaProps, ChartPicker, templateOf } from './BetaChart.tsx';
 import { regionLabel, settingsFor } from './Refine.tsx';
 import { FieldList, TOOLS } from './Start.tsx';
 
@@ -113,16 +114,19 @@ function SettingList({ spec, commit, only }: { spec: LayoutSpec; commit: Commit;
 
 interface RegionProps {
   spec: LayoutSpec; region: Region; agent?: boolean; commit: Commit;
+  /** Beta: the chart guides as templates. Undefined with beta off. */
+  templates?: ChartTemplate[];
   onRemove(): void; onDone(): void; onAsk(): void;
 }
 
-export function RegionProperties({ spec, region, agent, commit, onRemove, onDone, onAsk }: RegionProps) {
+export function RegionProperties({ spec, region, agent, templates, commit, onRemove, onDone, onAsk }: RegionProps) {
   const set = (change: object, wait = 0) => commit(updateRegion(spec, region.id, r => ({ ...r, ...change }) as Region), wait);
+  const replace = (next: Region) => commit(updateRegion(spec, region.id, () => next));
   return (
     <>
       <div className="row">
         <Tooltip content="Back to the whole visual" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowLeftRegular />} onClick={onDone} /></Tooltip>
-        <Subtitle2 as="h2" className="grow">{regionLabel(region)}</Subtitle2>
+        <Subtitle2 as="h2" className="grow">{(templates && region.type === 'chart' && !region.chart && (templateOf(region, spec.fields, templates)?.title ?? 'Chart')) || regionLabel(region)}</Subtitle2>
         <Tooltip content="Move back" relationship="label"><Button size="small" appearance="subtle" icon={<PositionBackwardRegular />} onClick={() => commit(moveRegion(spec, region.id, -1))} /></Tooltip>
         <Tooltip content="Move forward" relationship="label"><Button size="small" appearance="subtle" icon={<PositionForwardRegular />} onClick={() => commit(moveRegion(spec, region.id, 1))} /></Tooltip>
         <Tooltip content={spec.regions.length > 1 ? 'Delete' : 'A visual needs at least one region'} relationship="label">
@@ -132,7 +136,13 @@ export function RegionProperties({ spec, region, agent, commit, onRemove, onDone
       {region.type === 'text' && <TextProps region={region} set={set} fields={spec.fields} />}
       {region.type === 'kpi' && <KpiProps region={region} set={set} fields={spec.fields} />}
       {region.type === 'shape' && <ShapeProps region={region} set={set} />}
-      {region.type === 'chart' && (region.chart ? <ChartProps chart={region.chart} set={set} fields={spec.fields} /> : <VegaProps region={region} set={set} />)}
+      {region.type === 'chart' && region.chart && (
+        <ChartProps chart={region.chart} set={set} fields={spec.fields}
+          picker={templates && (setMark => <ChartPicker spec={spec} region={region} templates={templates} onMark={setMark} replace={replace} />)} />
+      )}
+      {region.type === 'chart' && !region.chart && (templates
+        ? <BetaVegaProps spec={spec} region={region} templates={templates} set={set} replace={replace} />
+        : <VegaProps region={region} set={set} />)}
       {region.type === 'custom' && <CustomProps region={region} />}
       <Subtitle2 as="h3">Format pane</Subtitle2>
       <SettingList spec={spec} commit={commit} only={region.id} />
@@ -200,7 +210,7 @@ function ShapeProps({ region: r, set }: { region: ShapeRegion; set: Set }) {
 const CHANNELS = { x: 'Horizontal axis', y: 'Vertical axis', color: 'Color by', size: 'Size', label: 'Labels' } as const;
 type ChannelName = keyof typeof CHANNELS;
 
-function ChartProps({ chart, set, fields }: { chart: Chart; set: Set; fields: Field[] }) {
+function ChartProps({ chart, set, fields, picker }: { chart: Chart; set: Set; fields: Field[]; picker?: false | ((setMark: (mark: Mark) => void) => ReactNode) }) {
   const put = (change: Partial<Chart>) => set({ chart: { ...chart, ...change } });
   const enc = chart.encoding;
   const isMeasure = (c?: Channel) => fields.find(f => f.id === c?.field)?.kind === 'measure';
@@ -229,7 +239,7 @@ function ChartProps({ chart, set, fields }: { chart: Chart; set: Set; fields: Fi
   const canSort = along?.type === 'text' && ['bar', 'column', 'lollipop'].includes(chart.mark);
   return (
     <>
-      <Pick label="Chart" value={chart.mark} options={Object.fromEntries(TOOLS.filter(t => isChartKind(t.kind)).map(t => [t.kind, t.label]))} onChange={m => setMark(m as Mark)} />
+      {picker ? picker(setMark) : <Pick label="Chart" value={chart.mark} options={Object.fromEntries(TOOLS.filter(t => isChartKind(t.kind)).map(t => [t.kind, t.label]))} onChange={m => setMark(m as Mark)} />}
       {names.map(n => (
         <Pick key={n} label={CHANNELS[n]} value={enc[n]?.field ?? ''} options={{ ...(required.includes(n) ? {} : { '': 'None' }), ...Object.fromEntries(fields.filter(f => (n === 'size' ? f.kind === 'measure' : true)).map(f => [f.id, f.displayName])) }}
           onChange={f => setChannel(n, f)} />

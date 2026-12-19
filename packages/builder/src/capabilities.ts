@@ -8,7 +8,7 @@ const MAX_ROWS = 30000;
  * and the adapter sends clicks through the filter API as well (spec section 16).
  */
 export const filtersReport = (spec: LayoutSpec, regions: Record<string, string> = {}): boolean =>
-  spec.regions.some(r => (r.type === 'custom' && !!regions[r.module]?.includes('applyRangeFilter')) || (r.type === 'chart' && !!r.chart?.interactions?.brush && r.chart.interactions.brush.asFilter !== false));
+  spec.regions.some(r => (r.type === 'custom' && !!regions[r.module]?.includes('applyRangeFilter')) || (r.type === 'chart' && (b => !!b && b.asFilter !== false)((r.chart?.interactions ?? r.interactions)?.brush)));
 
 /** Data roles, table mapping and format objects, all from the spec. */
 export function capabilities(spec: LayoutSpec, regions: Record<string, string> = {}): Record<string, unknown> {

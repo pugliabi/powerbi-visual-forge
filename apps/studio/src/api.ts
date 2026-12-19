@@ -1,4 +1,4 @@
-import type { Field, LayoutSpec, Row, Sketch, SketchShape } from '@visual-forge/spec';
+import type { ChartTemplate, Field, LayoutSpec, Row, Sketch, SketchShape } from '@visual-forge/spec';
 
 type Cell = string | number | boolean | null;
 export interface Sample { rows: Cell[][]; source: 'csv' | 'dummy'; warning?: string }
@@ -22,15 +22,17 @@ export interface Project {
   library: boolean;
   busy: string | null;
   desktop: boolean;
+  /** The beta features are on. */
+  beta: boolean;
 }
-export interface Home { open: boolean; library?: string; visuals: { path: string; displayName: string; changed: string; inLibrary: boolean }[] }
+export interface Home { beta?: boolean; open: boolean; library?: string; visuals: { path: string; displayName: string; changed: string; inLibrary: boolean }[] }
 export interface Folder { path: string; parent?: string; visual?: string; folders: { name: string; path: string; visual?: string }[]; places: { name: string; path: string }[] }
 /** Unfinished work that is not in the layout yet. */
 export interface Draft { fields?: Field[]; fieldsFrom?: string; shapes?: SketchShape[]; screen?: string }
 export type SignIn = 'subscription' | 'api-key';
 export interface AgentChoice { preset?: string; signIn: SignIn; model?: string }
 export interface AgentStatus { id: string; label: string; version?: string; account: string; signedIn?: boolean; plan?: string; login: string; key: string; keySet: boolean }
-export interface AgentSettings extends AgentChoice { /** The user's own command line, from the file. */ command?: string; agents: AgentStatus[]; /** The open visual has a settings file of its own. */ overridden: boolean }
+export interface AgentSettings extends AgentChoice { /** The user's own command line, from the file. */ command?: string; agents: AgentStatus[]; /** The open visual has a settings file of its own. */ overridden: boolean; beta: boolean }
 export interface Question { question: string; choices: string[] }
 export interface ChatEntry { role: 'user' | 'agent'; text: string; choices?: string[]; next?: 'test' | 'build'; picture?: string; did?: 'changed' | 'proposed'; version?: number; questions?: Question[] }
 export interface AskInput { message: string; step: string; regionId?: string; error?: string; fields?: Field[]; sketch?: Sketch; image?: { name: string; data: string } }
@@ -72,6 +74,8 @@ export const api = {
   saveAgent: (choice: AgentChoice) => call<void>('PUT', 'agent', choice),
   checkAgent: (choice: AgentChoice) => call<{ problem?: string }>('POST', 'agent/check', choice),
   signIn: (preset: string) => call<void>('POST', 'agent/sign-in', { preset }),
+  setBeta: (on: boolean) => call<void>('PUT', 'beta', { on }),
+  charts: () => call<ChartTemplate[]>('GET', 'charts'),
   project: () => call<Project>('GET', 'project'),
   rows: (spec: LayoutSpec) => call<Sample>('POST', 'rows', { spec }),
   saveSpec: (spec: LayoutSpec) => call<Project>('PUT', 'spec', { spec }),

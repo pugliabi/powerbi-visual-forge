@@ -101,8 +101,8 @@ export interface ChartRegion extends RegionBase {
   chart?: Chart;
   /** A full Vega-Lite spec, used as-is after data, size and theme are injected. */
   vegaLite?: Record<string, unknown>;
-  /** Only with vegaLite. A chart object carries its own interactions. */
-  interactions?: Pick<Interactions, 'select'>;
+  /** Only with vegaLite. A chart object carries its own interactions. A brush works where that axis shows one of the visual's fields. */
+  interactions?: Interactions;
 }
 
 export interface CustomRegion extends RegionBase {

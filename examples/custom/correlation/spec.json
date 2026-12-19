@@ -1,0 +1,24 @@
+{
+  "specVersion": 1, "name": "Correlation plot", "description": "Which measures move together across the weeks, and which move apart.", "canvas": { "width": 520, "height": 440 },
+  "fields": [
+    { "id": "week", "displayName": "Week", "kind": "category", "type": "date" },
+    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" },
+    { "id": "units", "displayName": "Units", "kind": "measure", "type": "number" },
+    { "id": "discount", "displayName": "Discount", "kind": "measure", "type": "number" },
+    { "id": "returns", "displayName": "Returns", "kind": "measure", "type": "number" },
+    { "id": "adSpend", "displayName": "Ad spend", "kind": "measure", "type": "number", "optional": true },
+    { "id": "rainDays", "displayName": "Rain days", "kind": "measure", "type": "number", "optional": true }
+  ],
+  "regions": [
+    { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.1 }, "text": "What moves together", "style": { "role": "title" } },
+    { "id": "matrix", "type": "custom", "box": { "x": 0, "y": 0.1, "w": 1, "h": 0.9 }, "module": "regions/correlation.ts",
+      "fields": ["week", "sales", "units", "discount", "returns", "adSpend", "rainDays"] }
+  ],
+  "settings": [
+    { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
+    { "id": "numbers", "type": "toggle", "label": "Numbers", "default": true },
+    { "id": "half", "type": "toggle", "label": "Lower half only", "default": true },
+    { "id": "shape", "type": "choice", "label": "Shape", "default": "circle", "choices": [{ "value": "circle", "label": "Circles" }, { "value": "square", "label": "Squares" }] },
+    { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
+  ]
+}

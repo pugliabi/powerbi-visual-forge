@@ -23,6 +23,10 @@ describe('capabilities', () => {
     expect(c.privileges).toEqual([]);
     // Power BI ignores selections from a visual that declares a filter, so only a brushing visual does.
     expect((capabilities(example('bar-target')) as any).objects.general).toBeUndefined();
+    // The same goes for a range dragged on a chart that is written in Vega-Lite.
+    const drawn = structuredClone(example('bar-target')) as any;
+    drawn.regions.find((r: any) => r.vegaLite).interactions = { brush: { axis: 'x' } };
+    expect((capabilities(drawn) as any).objects.general.properties.filter).toEqual({ type: { filter: true } });
   });
 });
 

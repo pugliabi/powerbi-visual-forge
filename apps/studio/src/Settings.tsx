@@ -1,5 +1,5 @@
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch,
 } from '@fluentui/react-components';
 import { useEffect, useState } from 'react';
 import { api, type AgentChoice, type AgentSettings, type AgentStatus, type SignIn } from './api.ts';
@@ -49,6 +49,11 @@ function Body({ onClose }: { onClose(): void }) {
     } catch (e) { fail(e); }
     setWorking(undefined);
   };
+  /** Saved at once, and the app opens again so every screen agrees. Turning it off brings the usual screens back. */
+  const setBeta = async (on: boolean) => {
+    setWorking('save');
+    try { await api.setBeta(on); location.reload(); } catch (e) { fail(e); setWorking(undefined); }
+  };
   const save = async () => {
     setWorking('save');
     try { await api.saveAgent(toSend); onClose(); } catch (e) { fail(e); setWorking(undefined); }
@@ -87,6 +92,9 @@ function Body({ onClose }: { onClose(): void }) {
                 </Field>
               </>
             )}
+            <Field label="Beta features" hint="Tries out what is new: the same controls for every chart, and the charts from the guides to pick from with no agent. The app opens again when you switch. Visuals made with it on work the same with it off.">
+              <Switch checked={saved.beta} disabled={!!working} label={saved.beta ? 'On' : 'Off'} onChange={(_, d) => void setBeta(d.checked)} />
+            </Field>
             {saved.overridden && <MessageBar intent="warning" layout="multiline"><MessageBarBody>This visual has its own forge.config.json. An agent set there is used instead.</MessageBarBody></MessageBar>}
           </>
         )}

@@ -20,12 +20,16 @@ export function compileChart(region: ChartRegion, env: Env, size: { width: numbe
     data: { name: DATA },
     config: vegaConfig(env.ctx.theme, accent, labelSizeFor(region.id, env)),
   };
-  return region.vegaLite ? passthrough(region.vegaLite, base, accent, env, size) : fromChart(region.chart!, base, env, size);
+  return region.vegaLite ? passthrough(region.vegaLite, base, accent, env, size, region.interactions?.brush) : fromChart(region.chart!, base, env, size);
 }
 
 /** The author's own Vega-Lite, with data, size, theme and a few theme parameters added. */
-function passthrough(source: Json, base: Json, accent: string, env: Env, size: { width: number; height: number }): CompiledChart {
-  const { data: _data, datasets: _datasets, config, params, ...own } = source;
+function passthrough(source: Json, base: Json, accent: string, env: Env, size: { width: number; height: number }, brushDef?: { axis: 'x' | 'y' }): CompiledChart {
+  const { data: _data, datasets: _datasets, config, params, ...rest } = source;
+  const isComposed = (o: Json) => ['facet', 'repeat', 'concat', 'hconcat', 'vconcat'].some(k => k in o) || ['row', 'column', 'facet'].some(k => k in ((o.encoding ?? {}) as Json));
+  // Panels each keep their own range, so there is no single one to filter the report by.
+  const brushed = brushDef && !isComposed(rest) ? addBrush(rest, brushDef.axis, env) : undefined;
+  const own = brushed?.spec ?? rest;
   const theme = env.ctx.theme;
   const enc = (own.encoding ?? {}) as Json;
   const composed = ['facet', 'repeat', 'concat', 'hconcat', 'vconcat'].some(k => k in own) || ['row', 'column', 'facet'].some(k => k in enc);
@@ -40,7 +44,33 @@ function passthrough(source: Json, base: Json, accent: string, env: Env, size: {
     config: mergeConfig(base.config as Json, (config as Json) ?? {}),
   };
   const data = env.ctx.rows.map(r => decorate({ ...r, __rows: [r.__row] }, env));
-  return { spec, data, tooltip: env.ctx.fields.map(f => ({ field: f.id })) };
+  return { spec, data, tooltip: env.ctx.fields.map(f => ({ field: f.id })), ...(brushed ? { brush: { field: brushed.field, axis: brushDef!.axis } } : {}) };
+}
+
+/** Puts a drag-a-range selection on the first view that draws marks, when that axis shows one of the visual's own fields. */
+function addBrush(own: Json, axis: 'x' | 'y', env: Env): { spec: Json; field: string } | undefined {
+  const fieldAt = (spec: Json) => ((spec.encoding as Json | undefined)?.[axis] as Json | undefined)?.field;
+  const theme = env.ctx.theme;
+  const place = (spec: Json, inherited: unknown): { spec: Json; field: string } | undefined => {
+    const field = fieldAt(spec) ?? inherited;
+    if (Array.isArray(spec.layer)) {
+      const layers = spec.layer as Json[];
+      for (let i = 0; i < layers.length; i++) {
+        const done = place(layers[i]!, field);
+        if (done) return { spec: { ...spec, layer: layers.map((l, j) => (j === i ? done.spec : l)) }, field: done.field };
+      }
+      return undefined;
+    }
+    if (!spec.mark || typeof field !== 'string' || !env.fields.has(field)) return undefined;
+    const range = env.ctx.ranges?.[field];
+    const param = {
+      name: 'brush',
+      select: { type: 'interval', encodings: [axis], zoom: false, mark: { fill: theme.foreground, fillOpacity: 0.12, stroke: theme.foreground, strokeOpacity: 0.5 } },
+      ...(range ? { value: { [axis]: range.map(Number) } } : {}),
+    };
+    return { spec: { ...spec, params: [...((spec.params as Json[]) ?? []), param] }, field };
+  };
+  return place(own, undefined);
 }
 
 /** `"aggregate": "sum"` inside an encoding. A transform holds a list there, and keeps track of what is picked. */

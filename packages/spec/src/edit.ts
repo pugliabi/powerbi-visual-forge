@@ -1,6 +1,7 @@
 /** Edits the studio makes by hand. Each returns a new spec that still passes the checks. */
 import { listOf } from './helpers.ts';
 import { relaxUnusedFields } from './sketch.ts';
+import { brushAxis } from './template.ts';
 import type { Field, LayoutSpec, Region, Setting } from './types.ts';
 
 /** Repairs what an edit can break: settings for deleted regions, unused required fields, brushes on a text axis. */
@@ -8,6 +9,10 @@ export function tidy(spec: LayoutSpec): LayoutSpec {
   const ids = new Set(spec.regions.map(r => r.id));
   const fields = new Map(spec.fields.map(f => [f.id, f]));
   const regions = spec.regions.map((r): Region => {
+    if (r.type === 'chart' && r.vegaLite && r.interactions?.brush) {
+      const { brush, ...rest } = r.interactions;
+      return brush.asFilter === false || brushAxis(r, spec.fields) === brush.axis ? r : { ...r, interactions: rest };
+    }
     if (r.type !== 'chart' || !r.chart?.interactions?.brush) return r;
     const { brush, ...rest } = r.chart.interactions;
     const on = fields.get(r.chart.encoding[brush.axis]?.field ?? '');

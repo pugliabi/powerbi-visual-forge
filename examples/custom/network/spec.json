@@ -1,0 +1,21 @@
+{
+  "specVersion": 1, "name": "Network chart", "description": "Who hands work to whom: a dot per team, a link per handoff.", "canvas": { "width": 640, "height": 420 },
+  "fields": [
+    { "id": "fromTeam", "displayName": "From team", "kind": "category", "type": "text" },
+    { "id": "toTeam", "displayName": "To team", "kind": "category", "type": "text" },
+    { "id": "handoffs", "displayName": "Handoffs", "kind": "measure", "type": "number", "optional": true }
+  ],
+  "regions": [
+    { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.1 }, "text": "{{field:handoffs}} between teams", "style": { "role": "title" } },
+    { "id": "network", "type": "custom", "box": { "x": 0, "y": 0.1, "w": 1, "h": 0.9 }, "module": "regions/network.ts", "fields": ["fromTeam", "toTeam", "handoffs"],
+      "options": { "roles": { "source": "fromTeam", "target": "toTeam", "weight": "handoffs" } } }
+  ],
+  "settings": [
+    { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
+    { "id": "labels", "type": "toggle", "label": "Names", "default": true },
+    { "id": "direction", "type": "toggle", "label": "Show direction", "default": false },
+    { "id": "minLink", "type": "number", "label": "Hide links below (% of the biggest)", "default": 0, "min": 0, "max": 100 },
+    { "id": "nodeSize", "type": "number", "label": "Dot size (%)", "default": 100, "min": 30, "max": 300 },
+    { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
+  ]
+}

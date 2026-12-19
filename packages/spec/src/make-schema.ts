@@ -108,7 +108,7 @@ const schema = {
         region('chart', {
           chart: ref('chart'),
           vegaLite: { type: 'object', description: 'Full Vega-Lite spec without data. Use field ids as field names.' },
-          interactions: obj({ select: oneOf('point', 'none') }),
+          interactions: ref('interactions'),
         }, [], { oneOf: [{ required: ['chart'] }, { required: ['vegaLite'] }] }),
         region('custom', {
           module: { type: 'string', pattern: '^regions/[A-Za-z0-9_-]+\\.ts$' },

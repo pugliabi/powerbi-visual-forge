@@ -139,11 +139,14 @@ function nearestPoint(el: HTMLElement): (e: MouseEvent) => SceneItem | undefined
 
 /** Returns a function that commits the brush. Called when the drag ends, so the report filters once per drag. */
 function wireBrush(view: vega.View, region: ChartRegion, env: Env, field: string): () => Promise<void> {
-  const asFilter = region.chart!.interactions!.brush!.asFilter !== false;
+  const asFilter = (region.chart?.interactions ?? region.interactions)?.brush?.asFilter !== false;
   let current = key(env.ctx.ranges?.[field]);
   return async () => {
     await view.runAsync();
-    const extent = Object.values((view.signal('brush') ?? {}) as Record<string, unknown[]>)[0];
+    // A chart with no scale on that axis, such as a donut, gets no brush from Vega-Lite. Then there is nothing to commit.
+    let signal: unknown;
+    try { signal = view.signal('brush'); } catch { return; }
+    const extent = Object.values((signal ?? {}) as Record<string, unknown[]>)[0];
     const values = (extent ?? []).map(Number).filter(Number.isFinite);
     const range = values.length > 1 ? [Math.min(...values), Math.max(...values)] as [number, number] : undefined;
     if (!asFilter || key(range) === current) return;

@@ -17,7 +17,11 @@ export interface AgentSettings {
   /** More environment variables the agent must not see. */
   unsetEnv?: string[];
 }
-export interface AgentConfig { agent?: AgentSettings }
+export interface AgentConfig {
+  agent?: AgentSettings;
+  /** Shows what is being tried out. It changes the screens only, never what a layout may hold, so a visual made with it on works with it off. */
+  beta?: boolean;
+}
 export interface Agent { name: string; command: string; timeoutMs: number; unsetEnv: string[] }
 
 export interface Preset {
@@ -62,6 +66,13 @@ const readHome = async (home: string) => parse(await readFile(join(home, FILE), 
 
 /** The settings in the home folder, which the Settings screen edits. */
 export const homeSettings = async (home = homedir()): Promise<AgentSettings> => (await readHome(home)).agent ?? {};
+
+/** Whether the beta features are on. Read from the home folder only, since a project can come from someone else. */
+export const homeBeta = async (home = homedir()): Promise<boolean> => (await readHome(home)).beta === true;
+export async function saveBeta(on: boolean, home = homedir()): Promise<void> {
+  const { beta: _old, ...config } = await readHome(home);
+  await writeFile(join(home, FILE), JSON.stringify(on ? { ...config, beta: true } : config, null, 2) + '\n');
+}
 
 /** Changes the settings in the home folder and leaves everything else in the file alone. `preset: undefined` goes back to `command`. */
 export async function saveSettings(change: Pick<AgentSettings, 'preset' | 'signIn' | 'model'>, home = homedir()): Promise<void> {

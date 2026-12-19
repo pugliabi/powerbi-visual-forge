@@ -2,6 +2,7 @@
  * Makes the pictures, GIFs and video in docs/images by driving the real app with your real agent.
  *   node scripts/record-docs.ts          everything (about six minutes, uses your agent)
  *   node scripts/record-docs.ts stills   only what needs no agent
+ *   node scripts/record-docs.ts beta     only the beta pictures and the custom drawings, which need no agent either
  * Needs ffmpeg, and `npx playwright install chromium-headless-shell` once.
  */
 import { execFileSync } from 'node:child_process';
@@ -19,6 +20,7 @@ const work = mkdtempSync(join(tmpdir(), 'vf-record-'));
 const library = 'C:\\Demo\\Visual Forge';
 const SIZE = { width: 1440, height: 810 };
 const onlyStills = process.argv.includes('stills');
+const onlyBeta = process.argv.includes('beta');
 process.env.VISUAL_FORGE_HOME = join(work, 'home');
 mkdirSync(out, { recursive: true });
 if (existsSync(library)) throw new Error(`${library} already exists. Move it away first, because this script makes and removes that folder.`);
@@ -266,6 +268,86 @@ async function gallery(): Promise<void> {
   await page.close();
 }
 
+// ---- Beta, and drawings beyond the chart types ------------------------------------------------------
+
+async function beta(): Promise<void> {
+  // The switch is kept in the home folder. Recording gets a home of its own, so it never changes yours.
+  const mine = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  const home = join(work, 'beta-home');
+  mkdirSync(home, { recursive: true });
+  process.env.HOME = home; process.env.USERPROFILE = home;
+  const studio = await startServer(await Forge.create(join(work, 'beta', 'sales-by-region'), { name: 'Sales by region', fields: 'Date:date,Region:text,Sales:number,Target:number' }));
+  try {
+    const page = await open(studio.url);
+    const a = actor(page);
+    const dialog = page.getByRole('dialog');
+    const turnedOn = page.waitForEvent('load');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await dialog.getByRole('switch', { name: /Beta features/ }).click();
+    await turnedOn;
+    await page.locator('.beta-badge').waitFor();
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const field = dialog.locator('.fui-Field', { hasText: 'Beta features' });
+    await field.getByRole('switch', { checked: true }).waitFor();
+    await pause(300);
+    await field.screenshot({ path: join(out, 'beta-switch.png') });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    // More room for the canvas and the panel.
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await page.getByRole('tab', { name: 'Refine', exact: true }).click();
+    await page.locator('.region-list').getByRole('button', { name: 'Line chart' }).click();
+    const chart = page.getByRole('combobox', { name: 'Chart', exact: true });
+    const drawn = () => page.frameLocator('iframe[title="Preview"]').locator('[data-vf-region] svg .role-mark path').first().waitFor();
+    await chart.selectOption('guide:waterfall');
+    await page.getByRole('combobox', { name: 'In place of Change' }).waitFor();
+    await drawn();
+    await pause(600);
+    await a.still('beta-refine.png');
+
+    await chart.selectOption('guide:line');
+    await page.getByRole('checkbox', { name: 'Drag to filter a range' }).check();
+    await pause(900); // the change is saved before the report is opened
+    await page.getByRole('tab', { name: 'Test', exact: true }).click();
+    const visual = page.frameLocator('iframe[title="Pretend report"]').locator('.visual-tile [data-vf-region] svg').last();
+    await visual.waitFor();
+    await pause(800);
+    const box = (await visual.boundingBox())!;
+    await a.drag({ x: box.x + box.width * 0.3, y: box.y + box.height * 0.5 }, { x: box.x + box.width * 0.62, y: box.y + box.height * 0.5 }, 500);
+    await pause(900);
+    await a.still('beta-drag.png');
+    await page.close();
+  } finally {
+    await studio.close();
+    process.env.HOME = mine.HOME; process.env.USERPROFILE = mine.USERPROFILE;
+  }
+}
+
+/** The three finished custom drawings in examples/custom, on one sheet. */
+async function customCharts(): Promise<void> {
+  const from = (name: string, file: string) => fileURLToPath(new URL(`../examples/custom/${name}/${file}`, import.meta.url));
+  const tiles: string[] = [];
+  for (const [name, caption] of [['radar', 'Radar (spider) chart'], ['network', 'Network chart'], ['correlation', 'Correlation plot']] as const) {
+    const spec = JSON.parse(readFileSync(from(name, 'spec.json'), 'utf8'));
+    const forge = await Forge.create(join(work, 'custom', name), { name: spec.name, fields: spec.fields });
+    await forge.store.write(`regions/${name}.ts`, readFileSync(from(name, `regions/${name}.ts`), 'utf8'));
+    if (existsSync(from(name, 'data/sample.csv'))) await forge.store.write('data/sample.csv', readFileSync(from(name, 'data/sample.csv'), 'utf8'));
+    await forge.save(spec);
+    // The first view on the sheet is the visual as designed.
+    const { width, height } = spec.canvas;
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.setContent(`<body style="margin:0;overflow:hidden"><img style="position:absolute;left:-24px;top:-38px" src="data:image/png;base64,${Buffer.from(await forge.picture()).toString('base64')}">`);
+    await page.waitForFunction(() => document.images[0]!.complete);
+    tiles.push(`<figure><div><img src="data:image/png;base64,${(await page.screenshot()).toString('base64')}"></div><figcaption>${caption}</figcaption></figure>`);
+    await page.close();
+  }
+  const page = await browser.newPage({ viewport: { width: 1500, height: 500 } });
+  await page.setContent(`<style>body{margin:0;padding:28px;background:#f3f5f4;font:600 17px "Segoe UI",sans-serif;color:#1f2d29;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+    figure{margin:0;background:#fff;border:1px solid #d9e2df;border-radius:10px;padding:14px} figure div{height:330px;display:flex;align-items:center;justify-content:center} img{max-width:100%;max-height:330px} figcaption{margin-top:10px}</style>${tiles.join('')}`);
+  await page.screenshot({ path: join(out, 'custom-charts.png'), fullPage: true });
+  await page.close();
+}
+
 // ---- The tour -------------------------------------------------------------------------------------
 
 async function tour(): Promise<void> {
@@ -402,9 +484,13 @@ async function tour(): Promise<void> {
 // ---------------------------------------------------------------------------------------------------
 
 try {
-  await makeLibrary();
-  await stills();
-  if (!onlyStills) await tour();
+  if (!onlyBeta) {
+    await makeLibrary();
+    await stills();
+  }
+  await beta();
+  await customCharts();
+  if (!onlyStills && !onlyBeta) await tour();
 } finally {
   await browser.close();
   rmSync(work, { recursive: true, force: true, maxRetries: 5 });

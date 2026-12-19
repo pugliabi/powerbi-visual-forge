@@ -91,6 +91,8 @@ Anything the chart object cannot express can be a full Vega-Lite spec instead of
 { "id": "bars", "type": "chart", "box": {}, "vegaLite": { "layer": [] }, "interactions": { "select": "point" } }
 ```
 
+A range to drag works here too: `"interactions": { "select": "point", "brush": { "axis": "x" } }`. It filters the report by the date or number category that the chart shows along that axis, so the chart needs one there, and it cannot have panels.
+
 Leave out `data`, `width`, `height` and `$schema`. Use field ids as field names. For theme colors use `{ "expr": "vfForeground" }`, `vfBackground`, `vfMuted`, `vfAccent`, `vfGood` or `vfBad`. Rows that a `transform` sums up can still be clicked when they keep their category field. A `facet` without a `width` and `height` in its `spec` fills the region. Loading data from an address does not work.
 
 To sort names by a value in a `vegaLite` spec, sum the rows first with a `transform`, then write the sort once, in the `encoding` that all layers share: `"sort": { "field": "sales", "op": "max", "order": "descending" }`. With `"op": "sum"` or `"-x"`, Vega-Lite drops the sort when a layer has its own filter. Charts that stand side by side must all sort by the same field, or their rows do not line up.

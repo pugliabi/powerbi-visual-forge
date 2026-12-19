@@ -2,6 +2,19 @@
 
 Running log of change sets, newest first. For users, see the [changelog](./changelog.md).
 
+## 2026-12-19: custom drawings beyond the chart types
+
+- `examples/custom/{radar,network,correlation}`: a layout and a D3 module each, with format pane settings. Modules read roles from `region.options`, not field ids.
+- The assistant gets them in its task folder, and `custom-drawing.md` answers to their names. `packages/agent-bridge/src/index.ts`.
+- **Tests:** `tests/browser/custom-examples.test.ts` (sizes, themes, no cut-off words, empty and odd rows, clicks, settings), `tests/build/custom-examples.test.ts` (real packages against the mock host).
+
+## 2026-12-19: chart templates, and a beta switch
+
+- **One way to use a chart on other fields:** copy it and swap the field names. `packages/spec/src/template.ts` (`rebind`, `fit`, `applyTemplate`, `brushAxis`). No placeholders, and no change to how charts are stored.
+- **Layout:** `interactions.brush` is now allowed on a `vegaLite` chart region. The kernel puts the range on the first view with marks, the builder declares the filter for it, and the checks refuse it where no date or number runs along that axis. `packages/kernel/src/chart.ts`, `packages/builder/src/capabilities.ts`, `packages/spec/src/{validate,edit,make-schema}.ts`.
+- **Beta:** `"beta": true` in the home folder's `forge.config.json`, with a switch in Settings that opens the app again. It gates screens only: `apps/studio/src/BetaChart.tsx`, `GET /api/charts`, `PUT /api/beta`.
+- **Tests:** `packages/spec/test/template.test.ts`, `tests/browser/{templates,beta}.test.ts`, `tests/build/packaged-vega-brush.test.ts`.
+
 ## 2026-12-17: refining by hand and with questions, and these docs
 
 - **Refine:** the canvas is now called Edit and outlines every region. Refine from my moves and Refine with questions, in the Ask panel and under the canvas when the panel is closed. `packages/agent-bridge/src/ask.ts`, `apps/server/src/forge.ts`, `apps/studio/src/{AskPanel,Questions,Refine}.tsx`.

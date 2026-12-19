@@ -150,3 +150,10 @@ input[type=color] { width: 36px; height: 30px; padding: 2px; border: 1px solid v
 .refine-bar .hint { flex: 1 1 200px; }
 .questions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; padding: 12px; border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; }
 .questions > button { justify-content: flex-start; text-align: left; font-weight: 400; height: auto; min-height: 28px; }
+
+/* Beta */
+.beta-badge { font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 8px; border-radius: 9px; background: var(--colorBrandBackground2); color: var(--colorBrandForeground2); white-space: nowrap; }
+.advanced > summary { cursor: pointer; font-size: 12px; color: var(--colorNeutralForeground3); padding: 4px 0; }
+.advanced[open] > summary { margin-bottom: 4px; }
+/* A long choice, such as what a chart still needs, must not push the list out of the panel. */
+.props .fui-Select, .props .fui-Select__select { min-width: 0; max-width: 100%; }

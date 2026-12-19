@@ -176,6 +176,7 @@ export function App() {
               </Tooltip>
             ) : <img src="/icon.svg" alt="" width={24} height={24} />}
             <strong className="name" title={shared.project.forge.displayName}>{shared.project.forge.displayName}</strong>
+            {shared.project.beta && <Tooltip content="Beta features are on. Switch them off in Settings." relationship="description"><span className="beta-badge">Beta</span></Tooltip>}
             <TabList selectedValue={screen} onTabSelect={(_, d) => setScreen(d.value as Screen)}>
               <Tab value="start">Start</Tab>
               {shared.project.candidates.length > 0 && <Tab value="candidates">Did you mean this?</Tab>}

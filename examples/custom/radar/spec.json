@@ -1,0 +1,21 @@
+{
+  "specVersion": 1, "name": "Radar chart", "description": "A spider chart: one spoke per product, one shape per region.", "canvas": { "width": 560, "height": 420 },
+  "fields": [
+    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
+    { "id": "region", "displayName": "Region", "kind": "category", "type": "text", "optional": true },
+    { "id": "score", "displayName": "Score", "kind": "measure", "type": "number" }
+  ],
+  "regions": [
+    { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.1 }, "text": "{{field:score}} by {{field:product}}", "style": { "role": "title" } },
+    { "id": "radar", "type": "custom", "box": { "x": 0, "y": 0.1, "w": 1, "h": 0.9 }, "module": "regions/radar.ts", "fields": ["product", "region", "score"],
+      "options": { "roles": { "axis": "product", "series": "region", "value": "score" } } }
+  ],
+  "settings": [
+    { "id": "showTitle", "type": "toggle", "label": "Title", "default": true, "appliesTo": "title" },
+    { "id": "fill", "type": "toggle", "label": "Fill the shapes", "default": true },
+    { "id": "dots", "type": "toggle", "label": "Dots", "default": true },
+    { "id": "grid", "type": "choice", "label": "Grid", "default": "web", "choices": [{ "value": "web", "label": "Spider web" }, { "value": "circles", "label": "Circles" }] },
+    { "id": "rings", "type": "number", "label": "Rings", "default": 4, "min": 2, "max": 8 },
+    { "id": "labelSize", "type": "fontSize", "label": "Label size", "default": 11 }
+  ]
+}

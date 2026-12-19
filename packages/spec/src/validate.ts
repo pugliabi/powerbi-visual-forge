@@ -1,6 +1,7 @@
 import { Ajv, type ErrorObject } from 'ajv';
 import schema from '../layout-spec.v1.schema.json' with { type: 'json' };
 import { isSettingRef, listOf } from './helpers.ts';
+import { brushAxis } from './template.ts';
 import type { Channel, Issue, LayoutSpec, Region } from './types.ts';
 
 const check = new Ajv({ allErrors: true, discriminator: true, strict: false }).compile(schema);
@@ -98,6 +99,10 @@ function bindings(spec: LayoutSpec): Issue[] {
     if (region.type === 'chart' && region.vegaLite) {
       const text = JSON.stringify(region.vegaLite);
       for (const id of fields.keys()) if (new RegExp(`datum(\\.${id}\\b|\\[(\\\\"|')${id}(\\\\"|')\\])`).test(text)) used.add(id);
+    }
+    if (region.type === 'chart' && region.vegaLite && region.interactions?.brush) {
+      const { axis, asFilter } = region.interactions.brush;
+      if (asFilter !== false && brushAxis(region, spec.fields) !== axis) add(`${path}/interactions/brush`, `a brush can only filter by a date or number category, and this chart shows none along ${axis}`);
     }
     if (region.type !== 'chart' || !region.chart) return;
     const { mark, encoding, interactions } = region.chart;

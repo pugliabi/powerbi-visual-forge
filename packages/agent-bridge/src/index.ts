@@ -1,6 +1,6 @@
 /** Runs the user's own agent on a task folder and checks what comes back. The studio never calls a model. */
 import { readdir, readFile } from 'node:fs/promises';
-import type { Field, Issue, LayoutSpec, Sketch } from '@visual-forge/spec';
+import { templateFrom, type ChartTemplate, type Field, type Issue, type LayoutSpec, type Sketch } from '@visual-forge/spec';
 import { formatIssues } from '@visual-forge/spec/validate';
 import type { Agent } from './config.ts';
 import { askText, imageName, movedBack, movesText, questionsText, readReply, REPLY, reviewText, type AskTask, type Guide, type QuestionsTask, type Reply, type ReviewTask } from './ask.ts';
@@ -141,6 +141,26 @@ async function writeTask(files: TaskFiles, dir: string, task: Task): Promise<voi
   await copy('packages/spec/layout-spec.v1.schema.json', 'layout-spec.v1.schema.json');
   await copy('skills/visual-forge/references/layout-spec.md', 'layout-spec.md');
   for (const name of await readdir(new URL('examples/', repo))) if (name.endsWith('.spec.json')) await copy(`examples/${name}`, `examples/${name}`);
+  // Worked custom drawings, each with its layout and its module, to copy from when a chart type or Vega-Lite cannot draw what is asked.
+  for (const name of await readdir(new URL('examples/custom/', repo), { recursive: true })) {
+    const path = name.replaceAll('\\', '/');
+    if (/\.(json|ts)$/.test(path)) await copy(`examples/custom/${path}`, `examples/custom/${path}`);
+  }
+}
+
+/** The chart guides as templates, so a chart from a guide can be used with no agent. A guide with several charts has none. */
+export async function chartTemplates(): Promise<ChartTemplate[]> {
+  const from = new URL('skills/visual-forge/references/charts/', repo);
+  const all: ChartTemplate[] = [];
+  for (const name of (await readdir(from)).sort()) {
+    if (!name.endsWith('.md')) continue;
+    const text = await readFile(new URL(name, from), 'utf8');
+    const about = /^description: (.+?)\s*$/m.exec(text)?.[1];
+    const spec = /```json\r?\n([\s\S]+?)```/.exec(text)?.[1];
+    const made = about && spec && templateFrom(name.slice(0, -3), about, JSON.parse(spec) as LayoutSpec);
+    if (made) all.push({ ...made, title: /^# (.+?)\s*$/m.exec(text)?.[1] ?? made.title });
+  }
+  return all;
 }
 
 /** Puts the guides in the task folder, so every agent can read them, and returns what each is about. */

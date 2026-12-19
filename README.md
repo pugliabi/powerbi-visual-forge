@@ -84,6 +84,30 @@ On **Refine** you drag things where you want them. **Refine from my moves** line
 
 **Recent** lists the visuals that you or your agent worked on, wherever they are. **Browse** opens any other folder. A visual opens the way you left it, with its sketch, its conversation and the same screen.
 
+## Beyond the built-in charts
+
+![A radar chart, a network chart and a correlation plot](docs/images/custom-charts.png)
+
+Anything D3 can draw can be a visual. [`examples/custom`](examples/custom) holds three finished ones: a radar (spider) chart, a network chart and a correlation plot. Open one with **Browse** to change it, or ask the assistant for one and it starts from these. Each has its own choices in the format pane, such as a spider web or circles for the radar, and which links to hide in the network.
+
+## Beta features
+
+![The Beta features switch in Settings](docs/images/beta-switch.png)
+
+Turn on **Beta features** in Settings to try what is new. The app opens again with a Beta badge, and turning it off brings the usual screens back. A visual made in beta is an ordinary visual: it opens, builds and works the same with beta off.
+
+### The same controls for every chart
+
+![A waterfall chart from the guides, with a list for each of its fields](docs/images/beta-refine.png)
+
+On **Refine**, the **Chart** list also holds 13 charts from the [chart guides](docs/charts.md), such as a waterfall or a bullet chart. Pick one and it is drawn on your fields, with no agent. One that needs more fields than your visual has says which. Every chart has a list for each field it shows.
+
+### Drag a range to filter, on any chart with a date
+
+![A range dragged across a line chart filters the other visuals in the pretend report](docs/images/beta-drag.png)
+
+A chart with a date or a number along an axis can filter the report by a range you drag, also when it is written in Vega-Lite. **Test** shows it working before you build.
+
 ## Which agents work
 
 | Agent | What we saw |
@@ -136,7 +160,7 @@ apps/server        the local server behind them
 apps/cli           the visual-forge command
 packages/          the parts: layout spec, drawing kernel, builder, agent bridge and more
 skills/            the skill and guides that agents read
-examples/          three complete layouts
+examples/          three complete layouts, and three custom drawings in examples/custom
 docs/              documentation, and the design in docs/superpowers
 scripts/           the installer, and the recorder for the pictures in these docs
 tests/             browser, build and Power BI Desktop tests

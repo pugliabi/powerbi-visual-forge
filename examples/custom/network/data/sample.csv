@@ -1,0 +1,21 @@
+From team,To team,Handoffs
+Sales,Solutions,42
+Sales,Legal,18
+Sales,Finance,9
+Solutions,Engineering,37
+Solutions,Design,21
+Solutions,Legal,6
+Design,Engineering,33
+Engineering,QA,48
+Engineering,Security,12
+Engineering,Support,7
+QA,Engineering,19
+QA,Release,29
+Security,Release,11
+Release,Support,26
+Support,Engineering,15
+Support,Sales,8
+Legal,Finance,14
+Finance,Sales,5
+Marketing,Sales,31
+Marketing,Design,17

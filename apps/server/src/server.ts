@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { agentStatus, checkAgent, homeSettings, openSignIn, saveSettings, STEPS, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
+import { agentStatus, chartTemplates, checkAgent, homeBeta, homeSettings, openSignIn, saveBeta, saveSettings, STEPS, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
 import { BuildError } from '@visual-forge/builder';
 import { previewPage, PREVIEW_CSP } from '@visual-forge/fake-host/bundle';
 import type { LayoutSpec } from '@visual-forge/spec';
@@ -90,11 +90,11 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
       e => ({ name: undefined, hint: (e as Error).message }));
     return {
       forge: await forge.info(), spec, issues: await forge.validate(), history: await forge.store.history(), candidates: await forge.candidates(), chat: await forge.chat(), moves: await moves(),
-      agent, sample: await rows(spec), regionScript: await forge.regionScript(), draft: await forge.draft(), note, library: !!library, busy, desktop: !!findDesktop(),
+      agent, sample: await rows(spec), regionScript: await forge.regionScript(), draft: await forge.draft(), note, library: !!library, busy, desktop: !!findDesktop(), beta: await homeBeta(),
     };
   }
 
-  const home = async () => ({ open: !!forge, library, visuals: library ? await recents().list(library) : [] });
+  const home = async () => ({ beta: await homeBeta(), open: !!forge, library, visuals: library ? await recents().list(library) : [] });
   /** What was repaired when the open project was opened. */
   let note: string | undefined;
   function show(next: Forge | undefined, repaired?: string): void {
@@ -141,11 +141,13 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
     // Settings work with no visual open too.
     'GET /api/agents': async () => {
       const { preset, signIn, model, command } = await homeSettings();
-      return { preset, signIn: signIn ?? 'subscription', model, command, agents: await agentStatus(), overridden: !!(await forge?.store.readText('forge.config.json')) };
+      return { preset, signIn: signIn ?? 'subscription', model, command, agents: await agentStatus(), overridden: !!(await forge?.store.readText('forge.config.json')), beta: await homeBeta() };
     },
     'PUT /api/agent': async b => { await saveSettings(choice(b)); send({ type: 'project' }); },
     'POST /api/agent/check': async b => ({ problem: await checkAgent(toAgent({ ...(await homeSettings()), ...choice(b) })) }),
     'POST /api/agent/sign-in': async b => openSignIn(String(b.preset)),
+    'PUT /api/beta': async b => { await saveBeta(b.on === true); send({ type: 'project' }); },
+    'GET /api/charts': chartTemplates,
   };
 
   const routes: Record<string, (body: any) => Promise<unknown>> = {

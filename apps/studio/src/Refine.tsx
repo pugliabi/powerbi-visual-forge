@@ -1,7 +1,7 @@
 import { Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Select, Switch, Tab, TabList, Textarea } from '@fluentui/react-components';
 import { AddRegular, ChatHelpRegular, SparkleRegular } from '@fluentui/react-icons';
 import type { ThemeName } from '@visual-forge/fake-host/messages';
-import { listOf, makeRegion, removeRegion, tidy, updateRegion, type Box, type LayoutSpec, type Region, type SketchKind } from '@visual-forge/spec';
+import { listOf, makeRegion, removeRegion, tidy, updateRegion, type Box, type ChartTemplate, type LayoutSpec, type Region, type SketchKind } from '@visual-forge/spec';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, toRows } from './api.ts';
 import type { Shared } from './App.tsx';
@@ -21,6 +21,9 @@ export function regionLabel(r: Region): string {
 export function Refine({ project, busy, save, mode, setMode, context, setFocus, askOpen, openAsk }: Shared) {
   const [draft, setDraft] = useState<LayoutSpec>(project.spec);
   const [selected, setSelected] = useState<string>();
+  // Beta: the chart guides, to pick a chart from. Without them the panel is the one it always was.
+  const [templates, setTemplates] = useState<ChartTemplate[]>();
+  useEffect(() => { if (project.beta) void api.charts().then(setTemplates, () => {}); else setTemplates(undefined); }, [project.beta]);
   const [theme, setTheme] = useState<ThemeName>('light');
   const [empty, setEmpty] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -125,7 +128,7 @@ export function Refine({ project, busy, save, mode, setMode, context, setFocus, 
       <aside className="panel props" aria-label="Properties">
         <fieldset disabled={locked}>
           {region
-            ? <RegionProperties key={region.id} spec={draft} region={region} agent={!!project.agent.name} commit={commit} onRemove={() => remove(region.id)} onDone={() => setSelected(undefined)}
+            ? <RegionProperties key={region.id} spec={draft} region={region} agent={!!project.agent.name} templates={templates} commit={commit} onRemove={() => remove(region.id)} onDone={() => setSelected(undefined)}
                 onAsk={() => openAsk({ text: region.type === 'custom' ? 'Change how this is drawn: ' : 'Draw this another way: ' })} />
             : <VisualProperties spec={draft} commit={commit} onSelect={setSelected} />}
         </fieldset>

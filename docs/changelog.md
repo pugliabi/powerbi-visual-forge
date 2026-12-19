@@ -2,6 +2,17 @@
 
 What changed, for people who use Visual Forge.
 
+## Unreleased
+
+### Beta features, off unless you switch them on in Settings
+- Every chart has the same controls, also one written in Vega-Lite: pick the chart, pick its fields, click to filter, drag a range to filter.
+- 13 charts from the chart guides can be picked with no agent, such as a waterfall or a bullet chart.
+
+### For everyone
+- A chart written in Vega-Lite can filter the report by a range dragged along a date or number axis.
+- Three finished custom drawings to open, change or learn from, in `examples/custom`: a radar (spider) chart, a network chart and a correlation plot. Each has its own format pane choices.
+- Ask for a radar, a network or a correlation plot, and the assistant starts from those.
+
 ## [0.1.0] - 2026-12-17
 
 The first version.

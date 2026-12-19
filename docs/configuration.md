@@ -91,6 +91,15 @@ Visual Forge puts the quotes around the prompt, so do not add them. The command 
 { "agent": { "preset": "claude-code", "timeoutMinutes": 20, "unsetEnv": ["MY_OTHER_KEY"] } }
 ```
 
+## Beta features
+
+`"beta": true` at the top of the `forge.config.json` in your home folder shows what is being tried out. The **Beta features** switch in Settings writes it, and the app opens again when you switch.
+
+Beta only changes the screens. A layout made with it on is an ordinary layout: it opens, builds and works the same with it off, from the command line and for an agent. Today it gives you:
+
+- The same controls for every chart on **Refine**: chart, fields, click and drag to filter. A chart written in Vega-Lite has them too, with the text under **Advanced**.
+- The charts from the [chart guides](charts.md) in the **Chart** list, to use with no agent. One that needs more fields than the visual has says which.
+
 ## Environment variables
 
 You do not need any of these for normal use.

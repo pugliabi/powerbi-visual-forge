@@ -1,5 +1,6 @@
 ---
-description: Writing a custom region in D3, for what the chart types and Vega-Lite cannot draw, such as a gauge, a waffle chart or a custom shape. Read it before writing anything in regions/.
+description: Writing a custom region in D3, for what the chart types and Vega-Lite cannot draw, such as a radar chart, a network, a correlation plot, a gauge or a custom shape. Read it before writing anything in regions/.
+names: radar, spider chart, web chart, star chart, net chart, network chart, node-link, graph of connections, correlation plot, correlation matrix, corrplot, gauge, waffle chart, sankey, chord, sunburst, treemap
 ---
 # Custom drawing
 
@@ -27,6 +28,16 @@ export const render: RegionModule['render'] = (el, region, ctx: KernelContext) =
 ```
 
 The region in `spec.json` is then `"type": "custom"` with `"module": "regions/name.ts"` and `"fields"`, the ids it reads.
+
+## Three to copy from
+
+`examples/custom/` holds three finished ones, each a `spec.json` and a module: a radar (spider) chart, a network chart and a correlation plot. They show the parts that are easy to get wrong:
+
+- **Roles, not field ids, in the code.** The module reads `region.options.roles`, such as `{ "axis": "product", "value": "score" }`, so the same file works for any fields.
+- **Rows behind every mark.** Each dot or link keeps the `__row` numbers it stands for and passes them to `ctx.select`. A mark that stands for all rows, like a correlation, tells with a tooltip and selects nothing.
+- **Things to click go on top**, and filled shapes under them take no pointer events.
+- **Choices for the report author** are settings in the layout (`toggle`, `choice`, `number`) that the module reads from `ctx.settings` by id.
+- **A layout that needs working out**, like a network, is run to its end before drawing, so the same rows always give the same picture.
 
 ## What `ctx` gives you
 

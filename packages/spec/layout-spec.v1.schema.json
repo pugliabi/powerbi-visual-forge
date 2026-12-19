@@ -547,17 +547,7 @@
               "description": "Full Vega-Lite spec without data. Use field ids as field names."
             },
             "interactions": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "select": {
-                  "enum": [
-                    "point",
-                    "none"
-                  ]
-                }
-              },
-              "required": []
+              "$ref": "#/$defs/interactions"
             }
           },
           "required": [
