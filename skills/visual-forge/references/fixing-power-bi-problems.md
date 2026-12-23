@@ -43,7 +43,9 @@ The build checks in this order and stops at the first failure.
 | What they see | Why |
 |---|---|
 | Nothing but a hint to add data | A required field well is empty |
-| Dates show as Year, Quarter, Month, or the line is wrong | The date hierarchy was added. In the field well, choose the plain date column |
+| Dates show as Year, Quarter, Month, or the line is wrong | The date hierarchy was added to a well that takes one field. In the field well, choose the plain date column, or make the well a `hierarchy` |
+| No drill buttons on the visual | No well is a `hierarchy`, or it holds one field. Drill needs two levels or more |
+| A well takes only one field | Its `accepts` is not `many` or `hierarchy` |
 | A total that does not match Power BI's | A KPI adds up the rows it receives. Wrong for ratios and distinct counts. Use a card for those |
 | Numbers look too low with a lot of data | The visual receives at most 30,000 rows. Group by fewer or coarser fields |
 | A click filters other visuals and does not highlight them | The visual has a filtering brush. See clicks-and-filters.md |

@@ -26,12 +26,22 @@ export const render: RegionModule['render'] = (el, region, ctx: KernelContext) =
 };
 ```
 
-The region in `spec.json` is then `"type": "custom"` with `"module": "regions/name.ts"` and `"fields"`, the ids it reads.
+The region in `spec.json` is then `"type": "custom"` with `"module": "regions/name.ts"` and `"fields"`, the ids of the wells it reads.
 
 ## What `ctx` gives you
 
 - `rows`: flat rows keyed by field id, each with a `__row` number. Dates are `Date` objects. Any value can be null.
-- `fields`: the fields bound right now. An optional one may be missing.
+- `fields`: the fields bound right now, one for each field the report author dropped. An optional well may have none.
+- `wells`: the same fields by well id, in the order they sit in the well. For a well that takes several fields, loop over it and read each value by the field's `id`:
+
+  ```ts
+  const measures = ctx.wells.measures ?? [];            // whatever is in the Measures well right now
+  const values = measures.map(f => row[f.id]);           // row keys are "measures_1", "measures_2", ...
+  const names = measures.map(f => f.displayName);        // the real field names, for labels and tooltips
+  ```
+
+  Never write a field name or a count into the module. The author may drop two measures or eight, called anything. Say what is missing when there are too few ("Add at least two measures").
+- A hierarchy well lists the levels on show. After a drill the module runs again with other rows and other levels, so read `ctx.wells` on every run. Keep `ctx.select` on the data points: in drill mode Power BI takes that click as "drill into this item".
 - `theme`: `palette`, `foreground`, `background`, `muted`, `good`, `bad`, `font`, `highContrast`.
 - `settings`: the format pane values by setting id. `region.options` holds fixed options.
 - `selected`: the `__row` numbers picked in this visual.

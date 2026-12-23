@@ -32,9 +32,9 @@ names: slope chart, slopegraph, slope graph
 {
   "specVersion": 1, "name": "Change between two years", "canvas": { "width": 480, "height": 400 },
   "fields": [
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "current", "displayName": "This year", "kind": "measure", "type": "number" },
-    { "id": "previous", "displayName": "Previous year", "kind": "measure", "type": "number" }
+    { "id": "region", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "current", "displayName": "Value", "kind": "measure", "type": "number", "sample": [{ "displayName": "This year" }] },
+    { "id": "previous", "displayName": "Compare to", "kind": "measure", "type": "number", "sample": [{ "displayName": "Previous year" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:previous}} to {{field:current}}", "style": { "role": "title" } },

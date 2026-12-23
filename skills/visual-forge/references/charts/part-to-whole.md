@@ -32,9 +32,9 @@ names: part to whole, stacked bar, stacked column, 100% stacked, pie, donut, dou
 {
   "specVersion": 1, "name": "Mix by region", "canvas": { "width": 600, "height": 340 },
   "fields": [
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "channel", "displayName": "Channel", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "region", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "channel", "displayName": "Legend", "kind": "category", "type": "text", "sample": [{ "displayName": "Channel" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "Share of {{field:sales}} by {{field:channel}}", "style": { "role": "title" } },

@@ -1,4 +1,4 @@
-import type { Field, Row, Value } from '@visual-forge/spec';
+import { sampleColumns, type Field, type Row, type Value } from '@visual-forge/spec';
 
 export interface DummyOptions {
   seed?: number;
@@ -22,6 +22,10 @@ const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0
 const round = (v: number, percent?: boolean) => (percent ? Math.round(v * 1000) / 1000 : Math.round(v));
 
 const TEXT_LISTS: [RegExp, string[]][] = [
+  [/product categor|department|division|product group|product line/i, ['Equipment', 'Kit', 'Accessories']],
+  [/year/i, ['2024', '2025', '2026']],
+  [/quarter/i, ['Q1', 'Q2', 'Q3', 'Q4']],
+  [/month/i, ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']],
   [/region|territory|area/i, ['North', 'South', 'East', 'West']],
   [/country|market/i, ['Canada', 'France', 'Germany', 'Japan', 'United States']],
   [/product|category|item/i, ['Bikes', 'Helmets', 'Jerseys', 'Lights', 'Locks', 'Pumps']],
@@ -42,15 +46,40 @@ function categoryValues(field: Field, periods: number): Value[] {
     ?? ['A', 'B', 'C', 'D', 'E'].map(s => `${field.displayName} ${s}`);
 }
 
-/** Seeded, deterministic sample rows: every combination of category values, each measure a random walk. */
-export function generateRows(fields: Field[], options: DummyOptions = {}): Row[] {
+/** The levels of a hierarchy, nested: each item of a lower level sits under one item of the level above. */
+function nested(levels: Field[], periods: number): Row[] {
+  let paths: Row[] = [{}];
+  let above: Field | undefined;
+  const seen: string[] = [];
+  for (const level of levels) {
+    let values = categoryValues(level, periods);
+    const parents = above ? [...new Map(paths.map(p => [String(p[above!.id]), p[above!.id]!])).values()] : [];
+    // Two levels with the same list would repeat every name under itself.
+    if (seen.includes(JSON.stringify(values))) values = parents.flatMap(p => [1, 2].map(n => `${String(p)} ${n}`));
+    seen.push(JSON.stringify(values));
+    const owner = (i: number) => parents[Math.floor((i * parents.length) / values.length)];
+    // Enough names to share out: each belongs to one parent. Too few: every parent gets them all, like quarters in a year.
+    const shared = above && values.length >= parents.length * 2;
+    paths = paths.flatMap(p => values.filter((_, i) => !shared || owner(i) === p[above!.id]).map(v => ({ ...p, [level.id]: v })));
+    above = level;
+  }
+  return paths;
+}
+
+/**
+ * Seeded, deterministic sample rows: every combination of category values, each measure a random walk.
+ * `fields` are the wells. Each sample field of a well is a column, and the levels of a hierarchy nest.
+ */
+export function generateRows(wells: Field[], options: DummyOptions = {}): Row[] {
   const seed = options.seed ?? 7;
+  const fields = sampleColumns(wells);
   const categories = fields.filter(f => f.kind === 'category');
   const measures = fields.filter(f => f.kind === 'measure');
+  const levels = categories.filter(f => wells.find(w => w.id === f.well)?.accepts === 'hierarchy');
   // Dates come last so each random walk runs along time.
-  const order = [...categories].sort((a, b) => Number(a.type === 'date') - Number(b.type === 'date'));
+  const order = categories.filter(f => !levels.includes(f)).sort((a, b) => Number(a.type === 'date') - Number(b.type === 'date'));
   const periods = options.periods ?? (categories.length > 2 ? 24 : 48);
-  let combos: Row[] = [{}];
+  let combos: Row[] = levels.length ? nested(levels, periods) : [{}];
   let walkLength = 1;
   for (const field of order) {
     const values = categoryValues(field, periods);
@@ -90,8 +119,9 @@ export function generateRows(fields: Field[], options: DummyOptions = {}): Row[]
   return time ? rows.sort((a, b) => Number(a[time.id]) - Number(b[time.id])) : rows;
 }
 
-/** Reads a CSV into rows. Headers match a field's display name or id, ignoring case. */
-export function rowsFromCsv(text: string, fields: Field[]): Row[] {
+/** Reads a CSV into rows. Headers match a sample field's name or its id, ignoring case. `wells` are the spec's fields. */
+export function rowsFromCsv(text: string, wells: Field[]): Row[] {
+  const fields = sampleColumns(wells);
   const [header, ...lines] = parseCsv(text.replace(/^\uFEFF/, ''));
   if (!header) throw new Error('The CSV is empty.');
   const norm = (s: string) => s.trim().toLowerCase();

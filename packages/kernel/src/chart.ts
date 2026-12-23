@@ -11,6 +11,8 @@ export type ChartDatum = Record<string, unknown> & { __rows: number[]; __row: nu
 export interface CompiledChart { spec: Json; data: ChartDatum[]; tooltip: Channel[]; brush?: { field: string; axis: 'x' | 'y' } }
 
 export const DATA = 'rows';
+/** The name of the measure a mark shows, when a chart draws a well of several measures as one series each. */
+const SERIES = '__series';
 const DIM = 0.3;
 
 export function compileChart(region: ChartRegion, env: Env, size: { width: number; height: number }): CompiledChart {
@@ -90,22 +92,31 @@ const decorate = (d: ChartDatum, env: Env): ChartDatum => {
   return { ...d, __picked: picked, __op: env.picked.size === 0 || picked ? 1 : DIM };
 };
 
-function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; height: number }): CompiledChart {
-  const bound = (c?: Channel) => (c && env.fields.has(c.field) ? c : undefined);
+function fromChart(chart: Chart, base: Json, whole: Env, size: { width: number; height: number }): CompiledChart {
+  const bound = (c?: Channel) => (c && whole.fields.has(c.field) ? c : undefined);
   const { mark } = chart;
   const enc = chart.encoding;
-  const x = bound(enc.x), y = bound(enc.y), color = bound(enc.color), label = bound(enc.label);
+  const x = bound(enc.x), y = bound(enc.y), label = bound(enc.label);
   const amount = bound(enc.size) ?? (mark === 'arc' ? y : undefined);
+  // A well with several measures is drawn as one series for each. Their names take the place of the legend.
+  const several = [x, y, amount].find(c => c && whole.fields.get(c.field)!.kind === 'measure' && (whole.wells[c.field]?.length ?? 0) > 1);
+  const env: Env = several ? { ...whole, fields: new Map(whole.fields).set(SERIES, { id: SERIES, displayName: '', kind: 'category', type: 'text' }) } : whole;
+  const color = several ? { field: SERIES } : bound(enc.color);
+  const rows = several
+    ? env.ctx.rows.flatMap(r => env.wells[several.field]!.map(f => ({ ...r, [several.field]: r[f.id]!, [SERIES]: f.displayName, __seriesId: f.id, __seriesOf: several.field })))
+    : env.ctx.rows;
   for (const [name, need] of mark === 'arc' ? [['size', amount] as const] : [['x', x] as const, ['y', y] as const]) {
     if (!need) throw new Error(`Add ${env.spec.fields.find(f => f.id === enc[name]?.field)?.displayName ?? `a field for ${name}`} to draw this chart.`);
   }
   const field = (c: Channel) => env.fields.get(c.field)!;
   const isMeasure = (c?: Channel) => !!c && field(c).kind === 'measure';
   const channels = [x, y, color, amount, label, ...listOf(enc.tooltip).map(bound)].filter((c): c is Channel => !!c);
-  const data = groupRows(env.ctx.rows, channels, env).map(d => decorate(d, env));
+  const data = groupRows(rows, channels, env).map(d => decorate(d, env));
   if (label) for (const d of data) d.__label = formatValue(d[label.field] as Value, field(label), { compact: true, format: label.format });
 
   const axes = chart.axes !== false;
+  // Different measures do not add up, so they only stack when the layout asks for it.
+  const stacks = several ? chart.stack === true : chart.stack !== false;
   const theme = env.ctx.theme;
   const barLike = mark === 'bar' || mark === 'column' || mark === 'lollipop';
   // Horizontal when a bar chart has its category on y, or a column chart was drawn sideways.
@@ -115,14 +126,14 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
   const labelled = barLike && !!label && [x, y].some(c => isMeasure(c) && c!.field === label.field);
   const position = (c: Channel, other: Channel, name: 'x' | 'y'): Json => {
     const f = field(c);
-    const title = c.title ?? (f.kind === 'measure' ? f.displayName : null);
+    const title = c.title ?? (f.kind === 'measure' && c !== several ? f.displayName : null);
     if (f.kind === 'measure') {
       return {
         field: c.field, type: 'quantitative',
         axis: axes && !labelled ? { title, labelExpr: axisLabelExpr(f, c.format), tickCount: { expr: `${name === 'x' ? 'width / 80' : 'height / 45'}` } } : null,
         // A sparkline shows shape, so it does not waste room on a zero baseline.
         ...(mark === 'lollipop' ? { scale: { zero: true } } : axes ? {} : { scale: { zero: barLike } }),
-        ...((chart.stack === false && color) || (!axes && mark === 'area' && !color) ? { stack: null } : {}),
+        ...((!stacks && color) || (!axes && mark === 'area' && !color) ? { stack: null } : {}),
       };
     }
     const time = f.type === 'date';
@@ -146,13 +157,17 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
     const show = chart.legend ?? (axes && !repeated);
     const right = mark === 'arc' && size.width > size.height * 1.3;
     const legend = show ? { title: color.title ?? null, orient: right ? 'right' : mark === 'arc' ? 'bottom' : 'top' } : null;
-    return { field: color.field, type: f.kind === 'measure' ? 'quantitative' : 'nominal', legend };
+    // Measures keep the order they have in the well.
+    const order = several ? { sort: env.wells[several.field]!.map(w => w.displayName) } : {};
+    return { field: color.field, type: f.kind === 'measure' ? 'quantitative' : 'nominal', ...order, legend };
   };
 
   const encoding: Json = {};
   if (mark !== 'arc') { encoding.x = position(x!, y!, 'x'); encoding.y = position(y!, x!, 'y'); }
   const c = colorDef();
   if (c) encoding.color = c;
+  // Side by side, like a clustered chart in Power BI.
+  if (several && !stacks && (mark === 'bar' || mark === 'column')) encoding[horizontal ? 'yOffset' : 'xOffset'] = { field: SERIES, type: 'nominal', sort: env.wells[several.field]!.map(w => w.displayName) };
 
   const layers: Json[] = [];
   const brushDef = chart.interactions?.brush;
@@ -174,7 +189,7 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
     if (label) layers.push({ mark: { type: 'text', radius: { expr: 'min(width, height) * 0.385' }, color: theme.background }, encoding: { text: { field: '__label' }, color: { value: theme.background } } });
   } else if (mark === 'line' || mark === 'area') {
     const faded = env.picked.size ? 0.4 : 1;
-    const stacked = mark === 'area' && color && chart.stack !== false;
+    const stacked = mark === 'area' && color && stacks;
     layers.push({
       mark: mark === 'line'
         ? { type: 'line', strokeWidth: 2, opacity: faded, strokeJoin: 'round' }
@@ -220,7 +235,7 @@ function fromChart(chart: Chart, base: Json, env: Env, size: { width: number; he
   }
 
   const tips = listOf(enc.tooltip).map(bound).filter((t): t is Channel => !!t);
-  const unique = channels.filter((ch, i) => channels.findIndex(o => o.field === ch.field) === i);
+  const unique = channels.filter((ch, i) => ch.field !== SERIES && channels.findIndex(o => o.field === ch.field) === i);
   return {
     spec: { ...base, ...size, autosize: { type: 'fit', contains: 'padding' }, encoding, layer: layers },
     data,
@@ -245,7 +260,7 @@ export function groupRows(rows: KernelRow[], channels: Channel[], env: Env): Cha
   }
   return [...groups.values()].map(g => {
     const out: ChartDatum = { __rows: g.map(r => r.__row), __row: g[0]!.__row };
-    for (const k of keys) out[k] = g[0]![k];
+    for (const k of [...keys, '__seriesId', '__seriesOf']) if (k in g[0]!) out[k] = g[0]![k];
     for (const [m, how] of measures) out[m] = aggregate(g.map(r => r[m]), how as 'sum');
     return out;
   });
@@ -271,7 +286,8 @@ function monthly(data: ChartDatum[], field: string): boolean {
 
 export function tooltipItems(datum: Record<string, unknown>, channels: Channel[], fields: Map<string, Field>) {
   return channels.filter(c => c.field in datum).map(c => {
-    const f = fields.get(c.field)!;
+    // In a chart of several measures the mark shows one of them, under the well's id.
+    const f = (datum.__seriesOf === c.field ? fields.get(String(datum.__seriesId)) : undefined) ?? fields.get(c.field)!;
     return { name: c.title ?? f.displayName, value: formatValue(datum[c.field] as Value, f, { format: c.format }) };
   });
 }

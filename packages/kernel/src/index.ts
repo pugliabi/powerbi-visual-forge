@@ -1,9 +1,9 @@
 /** The kernel: the only code that draws a layout spec. Runs in the preview and in the packaged visual. */
-import { defaultSettings, type LayoutSpec, type Region } from '@visual-forge/spec';
+import { defaultSettings, takesMany, type Field, type LayoutSpec, type Region } from '@visual-forge/spec';
 import { mountChart, type ChartView } from './chart-view.ts';
-import type { Env, KernelContext, KernelRow, RegionModules } from './context.ts';
+import type { BoundField, Env, KernelContext, KernelRow, RegionModules } from './context.ts';
 import { drawError, drawKpi, drawLanding, drawShape, drawText, node } from './simple-regions.ts';
-import { isVisible, resolveColor } from './style.ts';
+import { formatValue, isVisible, resolveColor } from './style.ts';
 
 export * from './context.ts';
 export { compileChart } from './chart.ts';
@@ -54,7 +54,8 @@ export function render(container: HTMLElement, spec: LayoutSpec, ctx: KernelCont
   const draw = ++s.draw;
 
   const settings = { ...defaultSettings(spec), ...ctx.settings };
-  const env: Env = { spec, ctx: { ...live, settings }, fields: new Map(ctx.fields.map(f => [f.id, f])), picked: pickedRows(s, ctx) };
+  const { rows, wells, fields } = byWell(spec, ctx);
+  const env: Env = { spec, ctx: { ...live, rows, wells, settings }, fields, wells, picked: pickedRows(s, ctx) };
   const { width, height } = ctx.viewport;
   Object.assign(container.style, {
     position: 'relative', overflow: 'hidden', width: `${width}px`, height: `${height}px`, fontFamily: ctx.theme.font, color: ctx.theme.foreground,
@@ -110,6 +111,37 @@ function drawRegion(el: HTMLElement, region: Region, env: Env, modules: RegionMo
       });
     }
   }
+}
+
+/**
+ * A well that takes several fields has one value per field in a row: "measures_1", "measures_2". A region that names the well
+ * itself, as "measures", also gets one value: the levels of a category joined, or the first measure. A chart draws every measure.
+ */
+export function byWell(spec: LayoutSpec, ctx: Pick<KernelContext, 'rows' | 'fields'>): { rows: KernelRow[]; wells: Record<string, BoundField[]>; fields: Map<string, Field> } {
+  const wells: Record<string, BoundField[]> = {};
+  for (const f of ctx.fields) (wells[f.well ?? f.id] ??= []).push(f);
+  const fields = new Map<string, Field>(ctx.fields.map(f => [f.id, f]));
+  const several = spec.fields.filter(w => takesMany(w) && wells[w.id]?.length && !fields.has(w.id));
+  if (!several.length) return { rows: ctx.rows, wells, fields };
+  const name = new Map<string, BoundField[]>();
+  for (const w of several) {
+    const of = wells[w.id]!;
+    if (w.kind === 'measure') { fields.set(w.id, { ...of[0]!, id: w.id, ...(of.length > 1 ? { displayName: w.displayName } : {}) }); continue; }
+    // After a drill into one item, Power BI still sends the level above, the same in every row. It says nothing, so it is left out.
+    const same = (f: BoundField) => new Set(ctx.rows.map(r => (r[f.id] instanceof Date ? +(r[f.id] as Date) : r[f.id]))).size < 2;
+    const tell = of.filter((f, i) => i === of.length - 1 || !same(f));
+    name.set(w.id, tell);
+    fields.set(w.id, { ...tell[0]!, id: w.id, ...(tell.length > 1 ? { displayName: tell.map(f => f.displayName).join(' / '), type: 'text' as const } : {}) });
+  }
+  const rows = ctx.rows.map(row => {
+    const out = { ...row };
+    for (const w of several) {
+      const tell = name.get(w.id);
+      out[w.id] = !tell ? row[wells[w.id]![0]!.id]! : tell.length === 1 ? row[tell[0]!.id]! : tell.map(f => formatValue(row[f.id], f)).join(' / ');
+    }
+    return out;
+  });
+  return { rows, wells, fields };
 }
 
 function rowKey(ctx: KernelContext, row: KernelRow): string {

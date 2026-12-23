@@ -30,9 +30,9 @@ names: heatmap, heat map, highlight table, matrix chart, calendar heatmap, cohor
 {
   "specVersion": 1, "name": "Product by region", "canvas": { "width": 560, "height": 360 },
   "fields": [
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "region", "displayName": "Columns", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "product", "displayName": "Rows", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "{{field:sales}} by {{field:product}} and {{field:region}}", "style": { "role": "title" } },

@@ -1,7 +1,7 @@
 # Power BI Visual Forge: design spec
 
 - **Date:** 2026-12-16
-- **Status:** Version 1 is built (milestones 1 to 7). Both real-report test paths have been run. Section 16 holds the results of the technical checks.
+- **Status:** Version 1 is built (milestones 1 to 7). Both real-report test paths have been run. Section 16 holds the results of the technical checks. Wells that take several fields, hierarchies and drill were added on 2026-12-23 (sections 5, 6, 7 and 9). They were run in Power BI Desktop, not yet in the service.
 - **Owner:** Tommy Puglia (Puglia BI Consulting)
 - **Deadline:** First working version by Monday 2026-12-21 (Explicit Measures Secret Santa episode). The recipient is Mike Carlo. Keep the repo private until then.
 
@@ -34,7 +34,7 @@ Three of his stated preferences shape the design:
 
 Four screens.
 
-1. **Start.** Three ways in: sketch on a blank canvas, describe in words, or upload an image. The last two go through the Ask panel (section 8). A field list is declared here (for example Date, Value, Series).
+1. **Start.** Three ways in: sketch on a blank canvas, describe in words, or upload an image. The last two go through the Ask panel (section 8). The wells are declared here (for example Date, Value, Series), each with the sample fields that fill it in the preview. An agent may change them to fit what is asked.
 2. **Did you mean this?** Two or three candidate layouts rendered live on dummy data, each with a one-line reason. Pick one. (The sketch path skips this screen, because the sketch already is the layout.)
 3. **Refine.** An editable canvas beside a properties panel. Drag and resize regions, change a chart type, rebind fields, toggle interactions. The Ask panel takes changes in words. An Edit/Test switch turns the canvas into the pretend report (section 7). Every accepted change is a saved version with undo.
 4. **Build and test.** Validate, package, and open the real test report (section 9). Download the `.pbiviz`.
@@ -122,9 +122,9 @@ The layout spec is the contract between the person, the agent, the preview and t
   "description": "A line chart whose brush filters the rest of the report.",
   "canvas": { "width": 640, "height": 360 },
   "fields": [
-    { "id": "date",   "displayName": "Date",   "kind": "category", "type": "date" },
-    { "id": "value",  "displayName": "Value",  "kind": "measure",  "type": "number" },
-    { "id": "series", "displayName": "Series", "kind": "category", "type": "text", "optional": true }
+    { "id": "date",   "displayName": "Date",   "kind": "category", "type": "date",   "sample": [{ "displayName": "Order date" }] },
+    { "id": "value",  "displayName": "Value",  "kind": "measure",  "type": "number", "sample": [{ "displayName": "Sales" }] },
+    { "id": "series", "displayName": "Series", "kind": "category", "type": "text", "optional": true, "sample": [{ "displayName": "Segment" }] }
   ],
   "regions": [
     {
@@ -169,12 +169,17 @@ The layout spec is the contract between the person, the agent, the preview and t
 - **Boxes are relative.** `x`, `y`, `w`, `h` are fractions of the canvas from 0 to 1, so the visual scales to any viewport. `canvas` is only the design size.
 - **Region types:** `chart`, `text`, `kpi`, `shape` (rect, line, ellipse), and `custom` (section 6).
 - **Chart regions** use a small chart object: `mark` (bar, column, lollipop, line, area, point, arc), `encoding` (x, y, color, size, label, tooltip), and `interactions`. The kernel compiles it to Vega-Lite. A region may instead carry a full `vegaLite` object, which the kernel uses as-is after injecting data, size and theme.
-- **Fields:** `kind` is `category` or `measure`. Version 1 allows one to three category fields and one to eight measures.
+- **Fields are wells.** Each entry of `fields` is one well: a place in Power BI where the report author drops fields. `kind` is `category` or `measure`. A visual has one to three category wells and one to eight measure wells.
+  - **The name is the well's job.** `displayName` is what Power BI shows on the well: Category, X axis, Values, Measures, Legend, Details. It is never the name of sample data such as "Week" or "Sales".
+  - **`accepts` says how many fields it takes.** `one` (the default) is a single field. `many` is several side by side, such as the measures of a correlation plot. `hierarchy` is levels to drill through, for one category well per visual. `max` caps a `many` or `hierarchy` well (default 8 measures, 5 categories).
+  - **`sample` holds the test fields.** They fill the well in the preview and the test report, and are the only place sample names live. A `many` or `hierarchy` well needs at least two. Names are unique across the visual, because each is a column of the test model. Without `sample`, a well of one gets one field named after itself, which is how specs from before wells still read.
+  - **Row keys.** A well of one is one value per row under its id. A well that takes several has one value per field, under `measures_1`, `measures_2` and so on, in the order the fields sit in the well.
+- **`dataMapping`** is `table` or `categorical`. Left out, it is `categorical` when a well is a hierarchy and `table` otherwise (section 16 says why). A visual may ask for `categorical` without a hierarchy. It is never forced on every visual.
 - **Colours come from the theme.** A colour is `{ "theme": "accent1" }` (or foreground, background, and so on) unless a hex value is given explicitly. Fonts and sizes come from settings.
 - **Settings** become the format pane. Types: toggle, color, fontSize, number, text, choice.
 - **KPI regions** aggregate over the rows the visual receives (sum, avg, min, max, first, last). That is wrong for non-additive measures, and the studio says so next to the control.
 
-`examples/range-slicer-line.spec.json` in the repo is this example. Milestone 1 adds two more: a KPI card with a sparkline, and a bar chart with a target marker.
+`examples/range-slicer-line.spec.json` in the repo is this example. Milestone 1 adds two more: a KPI card with a sparkline, and a bar chart with a target marker. Two more came with wells: `measures-lines` (one well of several measures) and `drill-columns` (a hierarchy).
 
 ## 6. The kernel
 
@@ -187,7 +192,8 @@ render(container: HTMLElement, spec: LayoutSpec, ctx: KernelContext): void
 | Member | Meaning |
 |---|---|
 | `rows` | Flat array of records keyed by field id, each with a hidden `__row` index |
-| `fields` | The bound fields with display names and formats |
+| `fields` | The bound fields with display names and formats, one for each field dropped in a well. In a well that takes several, `well` is the well's id and `id` is the row key |
+| `wells` | The same fields by well id, in the order they sit in the well. The kernel fills it in. A hierarchy well lists the levels on show |
 | `viewport` | Width and height in pixels |
 | `theme` | Palette, foreground, background, font, high-contrast flag |
 | `settings` | Current values of the spec's settings |
@@ -208,7 +214,10 @@ Behaviour:
 - `interactions.select` wires mark clicks to `ctx.select`. `interactions.brush.asFilter` wires the brush extent to `ctx.applyRangeFilter`.
 - The kernel does not redraw between pointer down and pointer up. Power BI updates a visual the moment it gets focus, and a redraw then would break the click or the drag.
 - Rows that share every category a chart shows are summed into one mark. A channel's `aggregate` changes that.
-- With no rows, the kernel draws a landing state listing the fields to add.
+- With no rows, the kernel draws a landing state listing the wells to fill.
+- A region names a well by its id. For a well that takes several fields the kernel adds one value under that id to every row: the levels of a category joined ("Equipment / Bikes"), or the first measure. So a text, a KPI or a hand-written Vega-Lite spec works whatever the user dropped.
+- A chart object draws a well of several measures as one series for each, named after the fields. Lines overlap and bars stand side by side, because different measures do not add up. `stack: true` stacks them.
+- Drill needs nothing from the kernel. After a drill the host sends other rows and other fields, and the visual is drawn again.
 - Region errors are caught per region and drawn as a small message in that region's box. One bad region never blanks the visual.
 
 ### Custom regions (the escape hatch)
@@ -223,8 +232,8 @@ It may use D3 and the context, nothing else. No network calls, no `eval`, no acc
 
 ### `PowerBIAdapter` (in the visual template)
 
-- **Data:** one `table` data view mapping. Capabilities declare one data role per spec field. Rows come from `dataView.table.rows`.
-- **Selection:** selection IDs are built per table row, and `ctx.select` calls the selection manager. In a visual with a filtering brush, clicks go through the filter API instead (see section 16). Because the table mapping does not support incoming highlights, selections made in other visuals arrive as filtered rows, which is the behaviour the pretend report copies.
+- **Data:** one data view mapping, `table` or `categorical` (section 5). Capabilities declare one data role per well, under the well's name, with `max: 1` for a well of one. A hierarchy well is listed under `drilldown`, which gives the visual Power BI's drill buttons. Either mapping is read into the same flat rows, in `src/data.ts` of the template, so the kernel has one way in.
+- **Selection:** selection IDs are built per table row, or from every category column of a categorical row, and `ctx.select` calls the selection manager. With a hierarchy in drill mode, Power BI takes that selection as "drill into this item". The right-click menu is told which well drills. In a visual with a filtering brush, clicks go through the filter API instead (see section 16). Because the table mapping does not support incoming highlights, selections made in other visuals arrive as filtered rows, which is the behaviour the pretend report copies.
 - **Brush filter:** `ctx.applyRangeFilter` applies an advanced filter on the bound column through the host's filter API. The filter property is declared only when the spec needs it.
 - **Format pane:** a formatting model generated from `settings`.
 - **Theme:** colours from the host colour palette, including high-contrast mode.
@@ -239,10 +248,11 @@ It may use D3 and the context, nothing else. No network calls, no `eval`, no acc
 - Clicking a mark in the visual filters the companions. Clicking a companion or the slicer filters the rows the visual receives. The brush filters the companions by range.
 - A mock format pane generated from `settings`.
 - Switches for light theme, dark theme and high contrast, and an "empty data" switch to check the landing state.
+- For a visual with a hierarchy, the four drill buttons of Power BI, with the same names: drill up, drill mode, go to the next level, expand all down one level. The visual gets the rows summed to the levels on show, and the fields of those levels. In drill mode a click on a data point drills into that item, and the companions are filtered to it.
 
 The preview runs inside a sandboxed iframe with scripts allowed and same-origin access denied, which mirrors how Power BI isolates visuals and contains agent-written region code.
 
-**Dummy data** comes from `packages/dummy-data`: seeded and deterministic, shaped by field type (dates become a daily or monthly sequence, text becomes a short category list, numbers become a seeded random walk). A user can drop a CSV at `data/sample.csv` instead.
+**Dummy data** comes from `packages/dummy-data`: seeded and deterministic, one column per sample field, shaped by its type and name (dates become a daily or monthly sequence, text becomes a short category list, numbers become a seeded random walk). Every measure is a number. The levels of a hierarchy nest: each product sits in one product category, each month in one quarter. A user can drop a CSV at `data/sample.csv` instead, with a header per sample field.
 
 ## 8. The agent bridge
 
@@ -259,7 +269,7 @@ The studio never calls a model API. It runs the user's own agent as a command.
 
 | Task | Input | Output |
 |---|---|---|
-| `propose` | description, image, or rough sketch, plus the field list | Two or three candidate specs, each with a one-line `rationale` |
+| `propose` | description, image, or rough sketch, plus the wells the user has now | Two or three candidate specs, each with a one-line `rationale`. A proposal keeps the wells when they fit and defines its own when the visual needs others |
 | `revise` | current spec, the user's canvas edits, an instruction in words | A new spec |
 | `custom-region` | spec, region id, an instruction | A module in `regions/` and an updated spec |
 | `questions` | a picture of the visual, the spec, what was moved | Three to five questions with answers to choose from |
@@ -334,8 +344,8 @@ The whole test project is generated. No template and no manual step is needed: t
 
 For each test, the publisher generates `test/` in the project folder:
 
-1. A semantic model (TMDL) with one table whose rows are the dummy data, defined inline.
-2. A report (PBIR) with three visuals: the slot visual bound to the spec's fields, a core bar chart, and a core slicer.
+1. A semantic model (TMDL) with one table whose rows are the dummy data, defined inline. It has one column per sample field, under the sample's name.
+2. A report (PBIR) with three visuals: the slot visual with every well filled by its sample fields, a core bar chart, and a core slicer. A hierarchy starts at its top level, as it does when a user fills the well.
 3. The slot build, unpacked into `CustomVisuals/<slot GUID>/` and registered in `report.json`.
 
 Two ways to open it:
@@ -373,7 +383,7 @@ One entry point, `visual-forge`. Every command accepts `--json`.
 | `visual-forge app [folder]` | Opens the studio on its home screen (section 4). New visuals go in the folder (default `~/Visual Forge`). Runs in its own window and stops when that closes |
 | `visual-forge studio [dir]` | Starts the local server and opens the studio |
 | `visual-forge recent` | Lists the visuals worked on lately, wherever they are |
-| `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder |
+| `visual-forge new <name> [--fields "Date:date,Value:number"]` | Creates a project folder. `Measures:number:many` is a well of several fields, `Category:text:hierarchy` one to drill through |
 | `visual-forge propose --describe "<text>" \| --image <file> \| --sketch <file>` | Runs the `propose` task |
 | `visual-forge accept <n>` | Makes proposal n the current spec |
 | `visual-forge ask "<message>" [--step <screen>] [--image <file>]` | Runs the `ask` task, as the Ask panel does |
@@ -464,7 +474,7 @@ Each milestone is usable without the next.
 | 6. Real report test | Generated test project, Desktop path, then service path with embedding | Target |
 | 7. Custom regions | `custom-region` task, lint, sandbox checks | Target |
 
-**Out of scope for version 1:** the workload itself, a shared gallery, publishing to the organisational visual store or AppSource, certification, converting R or Python visuals, animation, matrix or hierarchical data, mobile layouts.
+**Out of scope for version 1:** the workload itself, a shared gallery, publishing to the organisational visual store or AppSource, certification, converting R or Python visuals, animation, matrix data, more than one hierarchy in a visual, mobile layouts.
 
 ## 16. Technical checks to run before or during the build
 
@@ -483,6 +493,9 @@ Unknowns, each with a fallback. Results are from 2026-12-16, with Power BI Deskt
 | Headless command lines for each agent preset | **Claude Code passed** for `propose` (text and image) and `custom-region`. **Codex passed** for `propose` with `model` set (the model in the local Codex settings was refused for a ChatGPT account). **GitHub Copilot not confirmed:** it starts and is signed in, but the account's Copilot policy denies the CLI | Document the custom command form for that agent |
 | The installed Edge can take a picture of the visual in the background | **Passed.** About a second. Sandboxed frames must share the page's process (`IsolateSandboxedIframes` off), or views are missing from the picture | Say that a picture needs Edge or Chrome |
 | A `.pbiviz` assembled in the browser loads in Power BI (needed only for the workload) | Not run | Use a build service for the workload |
+| A table-mapped visual can drill a hierarchy (2026-12-22, with throwaway probe visuals: one well held Category, Product and Region, another held two measures) | **Passed in part, so the fallback is in use.** With `drilldown` on the well, Desktop shows the drill buttons. Next level, expand and drill up change the table's columns and rows as expected. Drilling into one clicked item (drill mode, or Drill down in the right-click menu) did nothing in two tries with table row identities. With a categorical mapping both worked. A well without `drilldown` gets all its fields as columns, one row per combination | Use a categorical mapping for a visual with a hierarchy well |
+| A generated visual with a hierarchy well drills in Desktop (2026-12-23, `examples/drill-columns` through the Desktop test path) | **Passed.** The landing state lists the wells by name. The four drill buttons show. Next level, expand, drill up and a click in drill mode each give the rows of that level, and a plain click cross-filters the core chart. After a drill into one item Power BI still sends the level above, the same in every row, so the kernel leaves it out of the name. The script's first press of Expand after selecting the visual did not register, in both runs, and the second did | Table mapping with whole-level drill only |
+| One well takes several measures in Desktop (2026-12-23, `examples/measures-lines`, and a correlation plot with six measures in one well) | **Passed.** Each measure arrives as its own column, in the order of the well, under the name of the field that was dropped. No drill buttons show | One well per measure, as before |
 
 **The catch with selections.** Power BI ignores every selection from a visual that declares a `general.filter` property, and the brush needs that property. A categorical mapping would not change this. So the builder declares the property only when a chart has a filtering brush (or a custom region calls `applyRangeFilter`), and in those visuals the adapter sends clicks through the filter API too, as a tuple filter beside the range. Such a click filters other visuals where a selection would highlight them, and it is saved with the report, like a slicer.
 
@@ -495,7 +508,8 @@ Unknowns, each with a fallback. Results are from 2026-12-16, with Power BI Deskt
 | Chart rendering | Vega-Lite inside free-form regions | Agents write it well, Microsoft is moving the same way, and it avoids inventing a chart grammar |
 | Unusual visuals | Custom region modules in D3 | Keeps the common path declarative without capping what can be built |
 | Preview fidelity | One kernel shared by preview and package | What you approve is what ships |
-| Data shape | Table mapping | Flat rows are simple for people and agents; incoming selections arrive as filters |
+| Data shape | Flat rows, from a table mapping, or from a categorical one when a well is a hierarchy | Flat rows are simple for people and agents; incoming selections arrive as filters. Only the categorical mapping drills into one clicked item |
+| Field wells | A well has its own name, takes one field, several or a hierarchy, and carries its sample fields | A report author must see what a well is for, not the name of test data. One well of several measures replaces "Measure 1" to "Measure 8" |
 | Real report test | A generated project with a fixed-GUID slot visual | Desktop loads a registered private visual from the project files, so no template is needed |
 | Sketch storage | Structured JSON, never a screenshot | Mike's stated preference, and cheaper for agents to read |
 | Name | Power BI Visual Forge | Tommy's choice |

@@ -136,7 +136,7 @@ apps/server        the local server behind them
 apps/cli           the visual-forge command
 packages/          the parts: layout spec, drawing kernel, builder, agent bridge and more
 skills/            the skill and guides that agents read
-examples/          three complete layouts
+examples/          five complete layouts
 docs/              documentation, and the design in docs/superpowers
 scripts/           the installer, and the recorder for the pictures in these docs
 tests/             browser, build and Power BI Desktop tests

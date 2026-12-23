@@ -7,7 +7,7 @@ Work out five things, in this order:
 
 1. **The question the visual answers.** "How did sales move?" is a trend. "Who sells most?" is a ranking. "Are we on target?" is a comparison.
 2. **The one thing to see first.** It gets the most space.
-3. **What each field is for.** A date is usually an axis. A category with a few values is a color, with many values an axis. A second measure is often a target or last year.
+3. **What each field is for, and so which wells the visual needs.** A date is usually an axis. A category with a few values is a color, with many values an axis. A second measure is often a target or last year. Several measures that are all the same kind of thing (the columns of a correlation plot, the spokes of a radar) are one well that takes many. "Drill", "year then month", "category then product" is a hierarchy well. Name each well for that job and keep the user's own field names as its samples.
 4. **Who reads it.** Managers want one clear message in ten seconds. Analysts want to filter and compare. People who run the shop floor want to see what is wrong right now. Finance has fixed habits, see chart-standards.md.
 5. **What the reader does with it.** Click to filter, drag a range, or only read.
 

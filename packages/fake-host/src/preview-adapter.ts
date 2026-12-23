@@ -28,7 +28,15 @@ export function previewContext(o: AdapterOptions): KernelContext {
     theme: themes[o.theme],
     settings: o.settings,
     ranges: { ...report.ranges },
+    // After a drill the rows are new ones, so nothing is picked.
+    ...(report.takeReset() ? { selected: [] } : {}),
     select(rows, multi) {
+      // Drill mode: Power BI takes the click on a data point as "drill into this one".
+      if (report.drillMode && report.canDrillDown && rows.length) {
+        report.drillInto(rows[0]!);
+        o.changed('all', 'drill down', report.level);
+        return;
+      }
       const hadBar = report.bar !== undefined;
       report.selectInVisual(rows, multi);
       o.changed(hadBar ? 'all' : 'companions', 'select', `${rows.length} row${rows.length === 1 ? '' : 's'}${multi ? ', multi-select' : ''}`);

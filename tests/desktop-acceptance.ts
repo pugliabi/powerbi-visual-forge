@@ -7,14 +7,18 @@
  * Input goes through the WebView2 debugging port, so it does not move your mouse. It starts its own Desktop and closes only that one.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { chromium, type Frame, type Page } from 'playwright';
 
 const [pbip, shots] = process.argv.slice(2);
 if (!pbip) throw new Error('Usage: node tests/desktop-acceptance.ts <VisualForgeTest.pbip> [screenshot folder]');
 const exe = process.env.PBI_DESKTOP ?? 'C:/Program Files/Microsoft Power BI Desktop/bin/PBIDesktop.exe';
 const port = 9300 + Math.floor(Math.random() * 600);
-const desktop = spawn(exe, [resolve(pbip)], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: 'ignore' });
+// A browser profile of its own. With the profile of a Desktop that is already open, this one joins that browser and the port never opens.
+const profile = process.env.WEBVIEW2_USER_DATA_FOLDER ?? mkdtempSync(join(tmpdir(), 'visual-forge-desktop-'));
+const desktop = spawn(exe, [resolve(pbip)], { env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: profile, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: 'ignore' });
 
 const MARKS = '.mark-symbol.role-mark path, .mark-rect.role-mark path';
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));

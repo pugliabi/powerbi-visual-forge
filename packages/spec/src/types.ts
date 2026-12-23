@@ -2,14 +2,39 @@
 
 export type FieldType = 'date' | 'text' | 'number';
 
+/** A field the preview and the test report put in a well. Power BI never shows it. */
+export interface SampleField {
+  displayName: string;
+  /** Defaults to the well's type. */
+  type?: FieldType;
+  format?: string;
+}
+
+/** One well of the visual: a place in Power BI where fields are dropped. */
 export interface Field {
   id: string;
+  /** The well's name in Power BI, for example "Category" or "Measures". Never the name of a sample field. */
   displayName: string;
   kind: 'category' | 'measure';
   type: FieldType;
   optional?: boolean;
   /** Power BI style format string, for example "0.0%" or "$#,0". */
   format?: string;
+  /**
+   * How many fields the well takes. "one" is the default. "many" is fields side by side.
+   * "hierarchy" is levels to drill through, for a category well only.
+   */
+  accepts?: 'one' | 'many' | 'hierarchy';
+  /** Most fields a "many" or "hierarchy" well takes. Default 8 measures or 5 categories. */
+  max?: number;
+  /** The fields the preview and the test report put in the well. Without it, one field named after the well. */
+  sample?: SampleField[];
+}
+
+/** One field in a well, as the visual receives it. `id` is the key of its values in a row. */
+export interface Column extends Field {
+  /** The id of the well it sits in. */
+  well: string;
 }
 
 /** Fractions of the canvas, 0 to 1. */
@@ -133,7 +158,10 @@ export interface LayoutSpec {
   /** One line from the agent on why it proposed this layout. */
   rationale?: string;
   canvas: { width: number; height: number };
+  /** The wells. */
   fields: Field[];
+  /** How Power BI hands over the data. Default "categorical" with a hierarchy well, or else "table". */
+  dataMapping?: 'table' | 'categorical';
   regions: Region[];
   settings?: Setting[];
 }

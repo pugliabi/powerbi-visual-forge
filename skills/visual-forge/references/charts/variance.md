@@ -32,9 +32,9 @@ These follow the IBCS notation that finance teams know.
 {
   "specVersion": 1, "name": "Actual against plan", "canvas": { "width": 680, "height": 360 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "actual", "displayName": "Actual", "kind": "measure", "type": "number" },
-    { "id": "plan", "displayName": "Plan", "kind": "measure", "type": "number" }
+    { "id": "product", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "actual", "displayName": "Actual", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] },
+    { "id": "plan", "displayName": "Plan", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales plan" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "{{field:actual}} against {{field:plan}}", "style": { "role": "title" } },

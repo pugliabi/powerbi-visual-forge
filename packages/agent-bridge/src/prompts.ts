@@ -1,5 +1,5 @@
 import type { Field } from '@visual-forge/spec';
-import { imageName, type AskTask, type QuestionsTask, type ReviewTask } from './ask.ts';
+import { imageName, WELLS, type AskTask, type QuestionsTask, type ReviewTask } from './ask.ts';
 import type { Task } from './index.ts';
 
 const common = (dir: string) => `
@@ -7,7 +7,7 @@ const common = (dir: string) => `
 
 - \`${dir}/layout-spec.md\`: how a layout spec works, with the rules.
 - \`${dir}/layout-spec.v1.schema.json\`: the JSON Schema your answer is checked against.
-- \`${dir}/examples/\`: three complete specs to copy the style of.
+- \`${dir}/examples/\`: complete specs to copy the style of. \`measures-lines\` has a well that takes several measures, and \`drill-columns\` a hierarchy to drill through.
 
 ## Rules
 
@@ -37,7 +37,7 @@ The user will pick one of your proposals under the heading "Did you mean this?".
 
 ${inputs}
 
-The visual has these fields. Copy this array into every spec. You may only add \`"optional": true\` to a field.
+${WELLS}
 
 ${fieldList(task.fields)}
 ${common(dir)}
@@ -85,6 +85,7 @@ export const render: RegionModule['render'] = (el, region, ctx: KernelContext) =
 \`\`\`
 
    - \`ctx.rows\` holds flat rows keyed by field id, each with a \`__row\` number. Dates are Date objects. Values can be null.
+   - \`ctx.wells.<wellId>\` lists the fields dropped in a well right now, each with a \`displayName\` and an \`id\` that is its key in a row. For a well that takes several fields, loop over it: \`ctx.wells.measures.map(f => row[f.id])\`. Label things with \`f.displayName\`, never with a name you made up. A hierarchy well lists the levels on show, which change as the user drills.
    - Take colors and the font from \`ctx.theme\` (\`palette\`, \`foreground\`, \`background\`, \`muted\`, \`font\`) and user options from \`ctx.settings\`.
    - On click call \`ctx.select([row.__row], event.ctrlKey)\`. On hover call \`ctx.showTooltip(row.__row, event.clientX, event.clientY, [{ name, value }])\` and \`ctx.hideTooltip()\`.
    - \`ctx.selected\` lists the \`__row\` numbers picked in this visual. When it is not empty, draw the rest at 30% opacity.

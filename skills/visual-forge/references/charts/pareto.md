@@ -25,8 +25,8 @@ names: pareto, 80/20, 80 20, abc analysis, cumulative
 {
   "specVersion": 1, "name": "The few that matter", "canvas": { "width": 600, "height": 360 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "product", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:sales}} by {{field:product}}", "style": { "role": "title" } },

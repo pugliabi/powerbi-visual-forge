@@ -1,5 +1,5 @@
 /** Types of the bundled kernel. The bundle is made from packages/kernel at build time. */
-export interface KernelField { id: string; displayName: string; kind: "category" | "measure"; type: "date" | "text" | "number"; optional?: boolean; format?: string }
+export interface KernelField { id: string; displayName: string; kind: "category" | "measure"; type: "date" | "text" | "number"; optional?: boolean; format?: string; /** The well a field sits in, when the well takes several. */ well?: string }
 export type KernelRow = Record<string, any> & { __row: number };
 export interface Theme { palette: string[]; foreground: string; background: string; muted: string; good: string; bad: string; font: string; highContrast: boolean }
 export interface KernelContext {

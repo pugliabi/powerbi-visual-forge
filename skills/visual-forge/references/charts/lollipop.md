@@ -36,8 +36,8 @@ names: lollipop, lolly, lolipop, lollypop, pin chart, stem plot
 {
   "specVersion": 1, "name": "Sales by product", "canvas": { "width": 560, "height": 360 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "product", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "{{field:sales}} by {{field:product}}", "style": { "role": "title" } },

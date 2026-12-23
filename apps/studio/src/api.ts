@@ -1,4 +1,4 @@
-import type { Field, LayoutSpec, Row, Sketch, SketchShape } from '@visual-forge/spec';
+import { sampleColumns, type Field, type LayoutSpec, type Row, type Sketch, type SketchShape } from '@visual-forge/spec';
 
 type Cell = string | number | boolean | null;
 export interface Sample { rows: Cell[][]; source: 'csv' | 'dummy'; warning?: string }
@@ -90,7 +90,9 @@ export const api = {
 };
 
 /** Rows travel as arrays, with dates as text. */
-export function toRows(sample: Sample, fields: Field[]): Row[] {
+/** `wells` are the spec's fields. The cells of a row follow their sample fields. */
+export function toRows(sample: Sample, wells: Field[]): Row[] {
+  const fields = sampleColumns(wells);
   return sample.rows.map(cells => Object.fromEntries(fields.map((f, i) => {
     const v = cells[i] ?? null;
     return [f.id, f.type === 'date' && typeof v === 'string' ? new Date(v) : v];

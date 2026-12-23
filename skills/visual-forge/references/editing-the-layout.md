@@ -7,7 +7,7 @@ Change what was asked and nothing else. The user may have placed things by hand.
 
 ## Never change
 
-- **Field ids.** They are the field wells saved in reports. Changing one empties that well.
+- **Field ids.** They are the field wells saved in reports. Changing one empties that well. A well's `displayName` and its `sample` are free to change.
 - **Setting ids.** They hold the format pane choices people saved.
 - **Region ids.** Settings point at them through `appliesTo`.
 

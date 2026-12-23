@@ -1,5 +1,8 @@
 import type { Field, LayoutSpec, Region, Row } from '@visual-forge/spec';
 
+/** A field as the host bound it. In a well that takes several fields, `well` is the well's id and `id` is "measures_1", "measures_2". */
+export type BoundField = Field & { well?: string };
+
 export interface Theme {
   /** Data colours, in order. accent1 is palette[0]. */
   palette: string[];
@@ -20,8 +23,13 @@ export type KernelRow = Row & { __row: number };
 /** Everything the kernel knows about its surroundings. */
 export interface KernelContext {
   rows: KernelRow[];
-  /** The fields that are bound right now. An optional field with no column is left out. */
-  fields: Field[];
+  /** The fields that are bound right now, one for each field dropped in a well. An optional well with no field is left out. */
+  fields: BoundField[];
+  /**
+   * The same fields by well id, in the order they sit in the well. The kernel fills this in.
+   * A hierarchy well holds the levels shown right now, so it changes as the user drills.
+   */
+  wells?: Record<string, BoundField[]>;
   viewport: { width: number; height: number };
   theme: Theme;
   settings: Record<string, unknown>;
@@ -54,6 +62,8 @@ export interface Env {
   spec: LayoutSpec;
   ctx: KernelContext;
   fields: Map<string, Field>;
+  /** The bound fields of each well. */
+  wells: Record<string, BoundField[]>;
   /** Rows the user has picked in this visual. Empty means nothing is picked. */
   picked: ReadonlySet<number>;
 }

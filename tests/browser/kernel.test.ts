@@ -8,6 +8,7 @@ import { bundle, closeBrowser, openPage } from './harness.ts';
 const entry = `
 import * as kernel from '@visual-forge/kernel';
 import { generateRows } from '@visual-forge/dummy-data';
+import { sampleColumns } from '@visual-forge/spec';
 const w = window;
 w.calls = [];
 w.draw = (spec, o = {}) => new Promise(done => {
@@ -15,7 +16,7 @@ w.draw = (spec, o = {}) => new Promise(done => {
   const log = name => (...args) => { w.calls.push([name, ...args]); };
   const rows = o.empty ? [] : generateRows(spec.fields).map((r, i) => ({ ...r, __row: i }));
   w.rows = rows;
-  const ctx = { rows, fields: spec.fields, viewport: { width: spec.canvas.width * (o.size ?? 1), height: spec.canvas.height * (o.size ?? 1) }, selected: o.selected, theme: kernel.lightTheme, settings: o.settings ?? {}, signalRendered: done };
+  const ctx = { rows, fields: sampleColumns(spec.fields), viewport: { width: spec.canvas.width * (o.size ?? 1), height: spec.canvas.height * (o.size ?? 1) }, selected: o.selected, theme: kernel.lightTheme, settings: o.settings ?? {}, signalRendered: done };
   for (const n of ['select','clearSelection','applyRangeFilter','clearFilter','showTooltip','hideTooltip','showContextMenu']) ctx[n] = log(n);
   kernel.render(document.getElementById('v'), spec, ctx, {
     'regions/bad.ts': { render() { throw new Error('boom'); } },
@@ -164,7 +165,8 @@ describe('kernel in a browser with eval blocked', () => {
     const bar = page.locator('.mark-rect path').first();
     await bar.hover();
     const [, , , , items] = (await called('showTooltip'))[0]!;
-    expect(items.map((i: any) => i.name)).toEqual(['Category', 'Actual', 'Target']);
+    // The names of the fields in the wells, not of the wells.
+    expect(items.map((i: any) => i.name)).toEqual(['Product', 'Sales', 'Sales target']);
     await bar.click({ button: 'right' });
     expect((await called('showContextMenu'))[0]![1]).toBeTypeOf('number');
   });

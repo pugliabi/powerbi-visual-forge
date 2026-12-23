@@ -32,9 +32,9 @@ Dragging a range needs the plain `chart` form (`"mark": "line"` with a `brush`),
 {
   "specVersion": 1, "name": "Trend with named lines", "canvas": { "width": 640, "height": 360 },
   "fields": [
-    { "id": "date", "displayName": "Date", "kind": "category", "type": "date" },
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "date", "displayName": "Date", "kind": "category", "type": "date", "sample": [{ "displayName": "Order date" }] },
+    { "id": "region", "displayName": "Legend", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "{{field:sales}} by {{field:region}}", "style": { "role": "title" } },

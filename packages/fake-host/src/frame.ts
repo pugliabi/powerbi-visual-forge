@@ -23,6 +23,7 @@ const send = (m: FrameMessage) => window.parent.postMessage(m, '*');
 
 const visual = h('div', { id: 'visual' });
 const holder = h('div', { class: 'holder' }, visual);
+const drill = h('div', { class: 'drill companion', role: 'toolbar', 'aria-label': 'Drill' });
 const bars = h('div', { class: 'bars' });
 const slicer = h('div', { class: 'slicer' });
 const barTitle = h('h2');
@@ -33,7 +34,7 @@ const tip = h('div', { class: 'tip', hidden: true });
 const menu = h('div', { class: 'menu', hidden: true });
 document.body.append(
   h('main', {},
-    h('section', { class: 'tile visual-tile', 'aria-label': 'Your visual' }, holder),
+    h('section', { class: 'tile visual-tile', 'aria-label': 'Your visual' }, drill, holder),
     h('section', { class: 'tile companion bar-tile' }, barTitle, bars),
     h('section', { class: 'tile companion slicer-tile' }, slicerTitle, slicer),
     h('aside', { class: 'companion pane-tile' }, h('h2', {}, 'Format'), pane)),
@@ -86,6 +87,7 @@ function drawVisual(): void {
   if (!shown || !report) return;
   const viewport = { width: holder.clientWidth, height: holder.clientHeight };
   if (!viewport.width || !viewport.height) return;
+  drawDrill();
   render(visual, shown.spec, previewContext({
     report, viewport, settings, theme: shown.theme ?? 'light', empty: !!shown.empty,
     changed(what, name, detail) {
@@ -135,7 +137,24 @@ function drawCompanions(): void {
 
 const shortLabel = (v: unknown) => (v instanceof Date ? v.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : String(v ?? '(blank)'));
 
-function drawAll(): void { drawVisual(); drawCompanions(); }
+/** The drill buttons Power BI puts on a visual with a hierarchy, with the same names. */
+function drawDrill(): void {
+  const r = report;
+  drill.hidden = !r || r.levels.length < 2 || shown?.mode !== 'report' || !!shown?.empty;
+  if (!r || drill.hidden) return;
+  const button = (label: string, text: string, on: boolean, act: () => void, pressed?: boolean) => h('button', {
+    type: 'button', 'aria-label': label, title: label, disabled: !on, ...(pressed === undefined ? {} : { 'aria-pressed': String(pressed) }),
+    click: () => { act(); log(label, r.level); drawAll(); },
+  }, text);
+  drill.replaceChildren(
+    button('Drill up', '\u2191', r.canDrillUp, () => r.drillUp()),
+    button(r.drillMode ? 'Drill mode is on: click a data point to drill' : 'Click to turn on drill down', '\u2193', r.canDrillDown || r.drillMode, () => { r.drillMode = !r.drillMode; }, r.drillMode),
+    button('Go to the next level in the hierarchy', '\u21ca', r.canDrillDown, () => r.nextLevel()),
+    button('Expand all down one level in the hierarchy', '\u2ad8', r.canDrillDown, () => r.expand()),
+    h('span', {}, r.level));
+}
+
+function drawAll(): void { drawDrill(); drawVisual(); drawCompanions(); }
 
 function log(name: string, detail: string): void {
   status.textContent = detail ? `${name}: ${detail}` : name;

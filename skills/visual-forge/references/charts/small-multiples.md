@@ -28,9 +28,9 @@ Leave `width` and `height` out of the inner `spec`. The panels then share the re
 {
   "specVersion": 1, "name": "Trend per region", "canvas": { "width": 640, "height": 380 },
   "fields": [
-    { "id": "date", "displayName": "Date", "kind": "category", "type": "date" },
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "date", "displayName": "Date", "kind": "category", "type": "date", "sample": [{ "displayName": "Order date" }] },
+    { "id": "region", "displayName": "Small multiples", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:sales}} per {{field:region}}", "style": { "role": "title" } },

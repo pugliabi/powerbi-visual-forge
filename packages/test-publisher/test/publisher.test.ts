@@ -22,12 +22,24 @@ it('registers the visual and binds it to the model', async () => {
   const visual = JSON.parse(String(files['VisualForgeTest.Report/definition/pages/visualforgetest/visuals/slot/visual.json'])).visual;
   expect(visual.visualType).toBe(SLOT);
   expect(Object.keys(visual.query.queryState)).toEqual(['date', 'value', 'series']);
-  expect(visual.query.queryState.value.projections[0].queryRef).toBe('Sum(Data.Value)');
+  // The model holds the sample fields. The wells keep their own names in the visual.
+  expect(visual.query.queryState.value.projections[0].queryRef).toBe('Sum(Data.Sales)');
+});
+
+it('fills a well with all its sample fields, and starts a hierarchy at its top level', async () => {
+  const drill = example('drill-columns');
+  const files = await generateTestProject({ spec: drill, rows: generateRows(drill.fields), slotPackage: await slot() });
+  const levels = JSON.parse(String(files['VisualForgeTest.Report/definition/pages/visualforgetest/visuals/slot/visual.json'])).visual.query.queryState.category.projections;
+  expect(levels.map((p: any) => [p.nativeQueryRef, p.active ?? false])).toEqual([['Product category', true], ['Product', false]]);
+  const many = example('measures-lines');
+  const tmdl = String(modelFiles(many, generateRows(many.fields))['definition/tables/Data.tmdl']);
+  for (const name of ['Month', 'Sales', "'Sales target'", 'Returns']) expect(tmdl).toContain(`column ${name}`);
+  expect(tmdl).not.toContain('column Measures');
 });
 
 it('escapes names and values in the model', () => {
   const s = structuredClone(spec);
-  s.fields[2]!.displayName = `Bob's "Group"`;
+  s.fields[2]!.sample = [{ displayName: `Bob's "Group"` }];
   const tmdl = String(modelFiles(s, [{ date: new Date(2026, 1, 3), value: 1.5, series: 'a "b"\n#(c)' }, { date: null, value: null, series: null }])['definition/tables/Data.tmdl']);
   expect(tmdl).toContain(`column 'Bob''s "Group"'`);
   expect(tmdl).toContain(`#"Bob's ""Group""" = nullable text`);

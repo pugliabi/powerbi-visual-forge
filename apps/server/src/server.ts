@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { agentStatus, checkAgent, homeSettings, openSignIn, saveSettings, STEPS, toAgent, type AgentSettings } from '@visual-forge/agent-bridge';
 import { BuildError } from '@visual-forge/builder';
 import { previewPage, PREVIEW_CSP } from '@visual-forge/fake-host/bundle';
-import type { LayoutSpec } from '@visual-forge/spec';
+import { sampleColumns, type LayoutSpec } from '@visual-forge/spec';
 import { formatIssues } from '@visual-forge/spec/validate';
 import { findDesktop } from '@visual-forge/test-publisher';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -75,7 +75,8 @@ export async function startServer(first: Forge | undefined, options: ServerOptio
 
   async function rows(spec: LayoutSpec) {
     const sample = await forge.rows(spec);
-    return { ...sample, rows: sample.rows.map(r => spec.fields.map(f => r[f.id] ?? null)) };
+    const columns = sampleColumns(spec.fields);
+    return { ...sample, rows: sample.rows.map(r => columns.map(f => r[f.id] ?? null)) };
   }
 
   async function moves(): Promise<number> {

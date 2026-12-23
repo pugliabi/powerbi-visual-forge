@@ -45,3 +45,46 @@ describe('PretendReport', () => {
     expect(totals(r)).toEqual([11, 22, 33]);
   });
 });
+
+describe('drill', () => {
+  const tree = { Equipment: ['Bikes', 'Helmets'], Kit: ['Jerseys', 'Lights'] };
+  const data = Object.entries(tree).flatMap(([c, ps]) => ps.flatMap((p, n) => ['North', 'South'].map(region => ({ category_1: c, category_2: p, region, value: (n + 1) * (c === 'Kit' ? 10 : 1) }))));
+  const drill = () => new PretendReport(parseFields('Category:text:hierarchy,Region:text,Value:number'), data);
+  const names = (r: PretendReport) => r.fields.map(f => `${f.id}=${f.displayName}`);
+
+  it('starts at the top level, summed', () => {
+    const r = drill();
+    expect(names(r)).toEqual(['category_1=Product category', 'region=Region', 'value=Value']);
+    expect(r.visualRows().map(x => [x.category_1, x.region, x.value])).toEqual([['Equipment', 'North', 3], ['Equipment', 'South', 3], ['Kit', 'North', 30], ['Kit', 'South', 30]]);
+    expect([r.canDrillUp, r.canDrillDown]).toEqual([false, true]);
+  });
+  it('goes to the next level, expands, and comes back up', () => {
+    const r = drill();
+    r.nextLevel();
+    expect(names(r)[0]).toBe('category_1=Product');
+    expect(r.visualRows()).toHaveLength(8);
+    expect(r.canDrillDown).toBe(false);
+    r.drillUp();
+    r.expand();
+    expect(names(r).slice(0, 2)).toEqual(['category_1=Product category', 'category_2=Product']);
+    expect(r.visualRows()[0]).toMatchObject({ category_1: 'Equipment', category_2: 'Bikes', value: 1 });
+    r.drillUp();
+    expect(r.visualRows()).toHaveLength(4);
+    expect(r.canDrillUp).toBe(false);
+  });
+  it('drills into one item, and filters the companions to it', () => {
+    const r = drill();
+    r.visualRows();
+    r.drillInto(2);
+    expect(r.visualRows().map(x => x.category_1)).toEqual(['Jerseys', 'Jerseys', 'Lights', 'Lights']);
+    expect(r.companionRows()).toHaveLength(4);
+    expect(r.takeReset()).toBe(true);
+    expect(r.takeReset()).toBe(false);
+  });
+  it('picks every row behind a summed one', () => {
+    const r = drill();
+    r.visualRows();
+    r.selectInVisual([0], false);
+    expect(r.companionRows().map(x => x.category_2)).toEqual(['Bikes', 'Helmets']);
+  });
+});

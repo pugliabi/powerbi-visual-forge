@@ -3,7 +3,7 @@ import {
   AddRegular, BoxRegular, CircleRegular, CursorRegular, DataAreaRegular, DataBarHorizontalRegular, DataBarVerticalRegular, DataLineRegular, DataPieRegular,
   DataScatterRegular, DeleteRegular, TextBulletListRegular, NumberSymbolSquareRegular, RectangleLandscapeRegular, SubtractRegular, TextFontRegular, TextTRegular, type FluentIcon,
 } from '@fluentui/react-icons';
-import { fieldListProblem, toId, type Field, type Sketch, type SketchKind, type SketchShape } from '@visual-forge/spec';
+import { fieldListProblem, mostFields, sampleNames, takesMany, toId, type Field, type SampleField, type Sketch, type SketchKind, type SketchShape } from '@visual-forge/spec';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from './api.ts';
 import type { Shared } from './App.tsx';
@@ -56,7 +56,7 @@ export function Start({ project, busy, go, run, context, keep, openAsk }: Shared
     <div className="start">
       <section className="panel fields-panel">
         <Title3 as="h1">What data does it take?</Title3>
-        <p className="hint">These become the field wells in Power BI. The preview uses sample numbers.</p>
+        <p className="hint">Each one is a field well in Power BI, under the name you give it here. A well takes one field, several, or a hierarchy to drill through. The sample fields only fill the preview and the test report.</p>
         <FieldList fields={fields} onChange={setFields} />
         {problem && <p className="problem" role="alert">{problem}</p>}
       </section>
@@ -105,22 +105,71 @@ export function Start({ project, busy, go, run, context, keep, openAsk }: Shared
 
 const KINDS = { date: 'Date', text: 'Text', number: 'Number to group by', measure: 'Measure' } as const;
 type Kind = keyof typeof KINDS;
+const TAKES = { one: 'One field', many: 'Several fields', hierarchy: 'Hierarchy to drill' } as const;
+type Takes = keyof typeof TAKES;
+
+/** The sample fields of one well: what the preview and the test report drop in it. */
+function Samples({ well, onChange }: { well: Field; onChange(sample: SampleField[] | undefined): void }) {
+  const several = takesMany(well);
+  const list = well.sample ?? [];
+  const set = (i: number, displayName: string) => {
+    const next = list.length ? list.map((s, n) => (n === i ? { ...s, displayName } : s)) : [{ displayName }];
+    // An empty name on a well of one means "no sample": the preview then uses the well's own name.
+    onChange(!several && !displayName.trim() ? undefined : next);
+  };
+  return (
+    <div className="samples">
+      <span className="hint">{several ? 'Sample fields' : 'Sample field'}</span>
+      {(list.length ? list : [{ displayName: '' }]).map((s, i) => (
+        <span className="sample" key={i}>
+          <Input size="small" aria-label={`Sample field ${i + 1} of ${well.displayName}`} placeholder={well.displayName} value={s.displayName} onChange={(_, d) => set(i, d.value)} />
+          {several && list.length > 2 && (
+            <Tooltip content={`Remove ${s.displayName}`} relationship="label">
+              <Button size="small" appearance="subtle" icon={<SubtractRegular />} onClick={() => onChange(list.filter((_, n) => n !== i))} />
+            </Tooltip>
+          )}
+        </span>
+      ))}
+      {several && list.length < mostFields(well) && (
+        <Tooltip content={`Add a sample field to ${well.displayName}`} relationship="label">
+          <Button size="small" appearance="subtle" icon={<AddRegular />} onClick={() => onChange([...list, { displayName: `${well.kind === 'measure' ? 'Measure' : 'Level'} ${list.length + 1}` }])} />
+        </Tooltip>
+      )}
+    </div>
+  );
+}
 
 export function FieldList({ fields, onChange }: { fields: Field[]; onChange(f: Field[]): void }) {
   const edit = (i: number, f: Field) => onChange(fields.map((old, n) => (n === i ? f : old)));
   const kindOf = (f: Field): Kind => (f.kind === 'measure' ? 'measure' : f.type);
-  const withKind = (f: Field, k: Kind): Field => ({ ...f, kind: k === 'measure' ? 'measure' : 'category', type: k === 'measure' ? 'number' : k });
+  // Only a well you group by can be a hierarchy.
+  const withKind = (f: Field, k: Kind): Field => ({ ...f, kind: k === 'measure' ? 'measure' : 'category', type: k === 'measure' ? 'number' : k, ...(k === 'measure' && f.accepts === 'hierarchy' ? { accepts: 'many' as const } : {}) });
+  const withTakes = (f: Field, takes: Takes): Field => {
+    const { accepts: _a, max: _m, sample, ...rest } = f;
+    if (takes === 'one') return { ...rest, ...(sample?.length ? { sample: sample.slice(0, 1) } : {}) };
+    const taken = new Set(fields.flatMap(o => (o === f ? [] : o.sample ?? [{ displayName: o.displayName }])).map(s => s.displayName.toLowerCase()));
+    const fresh = sampleNames(f.displayName, f.type, takes).filter(s => !taken.has(s.displayName.toLowerCase()));
+    return { ...rest, accepts: takes, sample: (sample?.length ?? 0) >= 2 ? sample : [...(sample ?? []), ...fresh].slice(0, Math.max(2, fresh.length)) };
+  };
   return (
     <div className="fields">
       {fields.map((f, i) => (
-        <div className="row" key={f.id}>
-          <Input className="grow" aria-label="Field name" value={f.displayName} onChange={(_, d) => edit(i, { ...f, displayName: d.value })} />
-          <Select aria-label={`Type of ${f.displayName}`} value={kindOf(f)} onChange={(_, d) => edit(i, withKind(f, d.value as Kind))}>
-            {Object.entries(KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </Select>
-          <Tooltip content={`Remove ${f.displayName}`} relationship="label">
-            <Button appearance="subtle" icon={<DeleteRegular />} onClick={() => onChange(fields.filter((_, n) => n !== i))} />
-          </Tooltip>
+        <div className="well" key={f.id}>
+          <div className="row">
+            <Input className="grow" aria-label="Field name" value={f.displayName} onChange={(_, d) => edit(i, { ...f, displayName: d.value })} />
+            <Tooltip content={`Remove ${f.displayName}`} relationship="label">
+              <Button appearance="subtle" icon={<DeleteRegular />} onClick={() => onChange(fields.filter((_, n) => n !== i))} />
+            </Tooltip>
+          </div>
+          <div className="row">
+            <Select aria-label={`Type of ${f.displayName}`} value={kindOf(f)} onChange={(_, d) => edit(i, withKind(f, d.value as Kind))}>
+              {Object.entries(KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </Select>
+            <Select aria-label={`How many fields ${f.displayName} takes`} value={f.accepts ?? 'one'} onChange={(_, d) => edit(i, withTakes(f, d.value as Takes))}>
+              {Object.entries(TAKES).filter(([k]) => k !== 'hierarchy' || f.kind === 'category').map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </Select>
+          </div>
+          <Samples well={f} onChange={sample => { const { sample: _s, ...rest } = f; edit(i, sample ? { ...rest, sample } : rest); }} />
         </div>
       ))}
       <Button appearance="subtle" icon={<AddRegular />} disabled={fields.length >= 11} onClick={() => {

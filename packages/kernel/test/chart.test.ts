@@ -1,22 +1,59 @@
 import { describe, expect, it } from 'vitest';
 import { compile } from 'vega-lite';
 import { generateRows } from '@visual-forge/dummy-data';
-import { defaultSettings, type ChartRegion, type LayoutSpec } from '@visual-forge/spec';
+import { defaultSettings, sampleColumns, type ChartRegion, type LayoutSpec } from '@visual-forge/spec';
 import { compileChart } from '../src/chart.ts';
+import { byWell } from '../src/index.ts';
 import { lightTheme, highContrastTheme, type Env, type Theme } from '../src/context.ts';
 import { formatValue } from '../src/style.ts';
 import { example } from '../../../tests/examples.ts';
 
 function envFor(spec: LayoutSpec, theme: Theme = lightTheme, picked: number[] = []): Env {
-  const rows = generateRows(spec.fields).map((r, i) => ({ ...r, __row: i })) as Env['ctx']['rows'];
+  const given = generateRows(spec.fields).map((r, i) => ({ ...r, __row: i })) as Env['ctx']['rows'];
+  const { rows, wells, fields } = byWell(spec, { rows: given, fields: sampleColumns(spec.fields) });
   return {
-    spec, picked: new Set(picked), fields: new Map(spec.fields.map(f => [f.id, f])),
-    ctx: { rows, fields: spec.fields, viewport: { width: 600, height: 400 }, theme, settings: defaultSettings(spec) } as unknown as Env['ctx'],
+    spec, picked: new Set(picked), fields, wells,
+    ctx: { rows, wells, fields: sampleColumns(spec.fields), viewport: { width: 600, height: 400 }, theme, settings: defaultSettings(spec) } as unknown as Env['ctx'],
   };
 }
 const size = { width: 400, height: 300 };
 const chartOf = (s: LayoutSpec) => s.regions.find(r => r.type === 'chart') as ChartRegion;
 const marks = ['bar', 'column', 'line', 'area', 'point'] as const;
+
+describe('a well of several measures', () => {
+  it('draws one series per measure, named after the fields in the well', () => {
+    const spec = example('measures-lines');
+    const out = compileChart(chartOf(spec), envFor(spec), size);
+    expect(new Set(out.data.map(d => d.__series))).toEqual(new Set(['Sales', 'Sales target', 'Returns']));
+    expect(out.data).toHaveLength(24 * 3);
+    expect((out.spec.encoding as any).color.field).toBe('__series');
+    expect((out.spec.encoding as any).y.axis.title).toBeNull();
+    // A click still names the row it came from.
+    expect(out.data.every(d => d.__rows.length === 1)).toBe(true);
+    expect(out.tooltip.map(t => t.field)).toEqual(['date', 'measures']);
+  });
+  it('stands bars side by side', () => {
+    const spec = structuredClone(example('measures-lines'));
+    chartOf(spec).chart!.mark = 'column';
+    expect((compileChart(chartOf(spec), envFor(spec), size).spec.encoding as any).xOffset.field).toBe('__series');
+  });
+  it('joins the levels of a hierarchy into one name', () => {
+    const spec = example('drill-columns');
+    const out = compileChart(chartOf(spec), envFor(spec), size);
+    expect(out.data).toHaveLength(6);
+    expect(out.data[0]!.category).toBe('Equipment / Bikes');
+  });
+  it('leaves out a level that is the same in every row, as after a drill into one item', () => {
+    const spec = example('drill-columns');
+    const fields = sampleColumns(spec.fields);
+    const rows = [{ category_1: 'Kit', category_2: 'Jerseys', values: 1, __row: 0 }, { category_1: 'Kit', category_2: 'Lights', values: 2, __row: 1 }];
+    const out = byWell(spec, { rows, fields });
+    expect(out.rows.map(r => r.category)).toEqual(['Jerseys', 'Lights']);
+    expect(out.fields.get('category')!.displayName).toBe('Product');
+    // One row is one item, whatever the level.
+    expect(byWell(spec, { rows: rows.slice(0, 1), fields }).rows[0]!.category).toBe('Jerseys');
+  });
+});
 
 describe('compileChart', () => {
   it.each(marks)('compiles a %s to valid Vega-Lite', mark => {

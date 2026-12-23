@@ -28,9 +28,9 @@ names: bullet, bullet chart, bullet graph, target chart, goal, progress bar, gau
 {
   "specVersion": 1, "name": "Actual against target", "canvas": { "width": 560, "height": 360 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "actual", "displayName": "Actual", "kind": "measure", "type": "number" },
-    { "id": "target", "displayName": "Target", "kind": "measure", "type": "number" }
+    { "id": "product", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "actual", "displayName": "Actual", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] },
+    { "id": "target", "displayName": "Target", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales target" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:actual}} against {{field:target}}", "style": { "role": "title" } },

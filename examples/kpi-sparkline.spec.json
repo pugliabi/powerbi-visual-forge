@@ -4,8 +4,8 @@
   "description": "One big number with its trend underneath.",
   "canvas": { "width": 320, "height": 200 },
   "fields": [
-    { "id": "month", "displayName": "Month", "kind": "category", "type": "date" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number", "format": "$#,0" }
+    { "id": "month", "displayName": "Date", "kind": "category", "type": "date", "sample": [{ "displayName": "Month" }] },
+    { "id": "sales", "displayName": "Value", "kind": "measure", "type": "number", "format": "$#,0", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     {

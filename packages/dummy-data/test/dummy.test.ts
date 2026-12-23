@@ -31,3 +31,23 @@ describe('rowsFromCsv', () => {
     expect(() => rowsFromCsv('Date,Series,Value,Target\n2026-01-01,A,x,1', fields)).toThrow(/Line 2.*"x"/);
   });
 });
+
+describe('wells', () => {
+  it('makes a column per sample field, and numbers for every measure', () => {
+    const rows = generateRows(parseFields('Details:text?,Measures:number:many'));
+    expect(Object.keys(rows[0]!)).toEqual(['details', 'measures_1', 'measures_2', 'measures_3']);
+    for (const r of rows) for (const k of ['measures_1', 'measures_2', 'measures_3']) expect(typeof r[k]).toBe('number');
+  });
+  it('nests the levels of a hierarchy: a product sits in one category', () => {
+    const rows = generateRows(parseFields('Category:text:hierarchy,Value:number'));
+    const parents = new Map<unknown, Set<unknown>>();
+    for (const r of rows) (parents.get(r.category_2) ?? parents.set(r.category_2, new Set()).get(r.category_2)!).add(r.category_1);
+    expect(rows).toHaveLength(6);
+    expect([...parents.values()].every(p => p.size === 1)).toBe(true);
+    expect(new Set(rows.map(r => r.category_1)).size).toBe(3);
+  });
+  it('reads a CSV by sample field name', () => {
+    const rows = rowsFromCsv('Sales,Units,Returns,Details\n1,2,3,a\n', parseFields('Details:text?,Measures:number:many'));
+    expect(rows).toEqual([{ details: 'a', measures_1: 1, measures_2: 2, measures_3: 3 }]);
+  });
+});

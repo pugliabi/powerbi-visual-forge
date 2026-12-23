@@ -26,6 +26,15 @@ h1, h2, h3 { margin: 0; }
 .fields { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .fields > button { align-self: flex-start; }
 .fields select { max-width: 116px; }
+.fields .well { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--colorNeutralStroke2); border-radius: 6px; }
+.fields .well select { max-width: none; width: 100%; min-width: 0; }
+.fields .well .row > .fui-Select { overflow: hidden; }
+.fields .well .row > * { flex: 1; min-width: 0; }
+.fields .well .row > button { flex: none; }
+.fields .samples { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fields .samples .hint { margin: 0; }
+.fields .sample { display: inline-flex; align-items: center; }
+.fields .sample input { width: 92px; }
 .tools { display: flex; flex-wrap: wrap; gap: 2px; }
 
 /* Canvas, shared by Start and Refine */

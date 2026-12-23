@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { LayoutSpec, Row } from '@visual-forge/spec';
+import { sampleColumns, type LayoutSpec, type Row } from '@visual-forge/spec';
 import { previewPage } from './bundle.ts';
 import type { ShowMessage, ThemeName } from './messages.ts';
 
@@ -41,7 +41,7 @@ async function take({ spec, rows, regionScript }: SnapshotInput): Promise<Uint8A
     { label: '4. High contrast', width: w, height: h, x: 1, y: 1, theme: 'contrast' },
   ];
   const message: Omit<ShowMessage, 'theme'> = { type: 'show', mode: 'design', spec, rows, regionScript };
-  const dates = spec.fields.filter(f => f.type === 'date').map(f => f.id);
+  const dates = sampleColumns(spec.fields).filter(f => f.type === 'date').map(f => f.id);
   const json = (v: unknown) => JSON.stringify(v).replaceAll('<', '\\u003c');
   // The visual stays in the same sandboxed frame as in the studio. Only this page around it is different.
   const html = `<!doctype html><meta charset="utf-8"><style>

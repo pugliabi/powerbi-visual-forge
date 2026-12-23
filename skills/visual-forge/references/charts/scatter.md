@@ -29,10 +29,10 @@ names: scatter, scatterplot, scatter plot, bubble, correlation, quadrant, relati
 {
   "specVersion": 1, "name": "Sales and margin", "canvas": { "width": 600, "height": 380 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" },
-    { "id": "margin", "displayName": "Margin %", "kind": "measure", "type": "number", "format": "0%" }
+    { "id": "product", "displayName": "Details", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "region", "displayName": "Legend", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "sales", "displayName": "X axis", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] },
+    { "id": "margin", "displayName": "Y axis", "kind": "measure", "type": "number", "format": "0%", "sample": [{ "displayName": "Margin %" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:sales}} and {{field:margin}}", "style": { "role": "title" } },

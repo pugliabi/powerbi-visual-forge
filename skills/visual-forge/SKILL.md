@@ -11,9 +11,9 @@ Run commands as `node <repo>/apps/cli/src/main.ts <command>`, or `visual-forge <
 
 ## The loop
 
-1. **Create a project.** `visual-forge new "Sales by region" --fields "Date:date,Region:text,Sales:number"`
-   Types are `date`, `text` and `number`. Numbers become measures. A `?` after the type makes a field optional.
-2. **Write `spec.json`.** Read [references/layout-spec.md](references/layout-spec.md) first. It covers every region type and setting. `packages/spec/layout-spec.v1.schema.json` is the schema and `examples/` has three complete specs.
+1. **Create a project.** `visual-forge new "Sales by region" --fields "Date:date,Legend:text?,Values:number"`
+   Each name is a field well in Power BI, so name it for its job, not after the user's data. Types are `date`, `text` and `number`. Numbers become measures. A `?` at the end makes a well optional. `Measures:number:many` is one well for several fields, and `Category:text:hierarchy` one to drill through.
+2. **Write `spec.json`.** Read [references/layout-spec.md](references/layout-spec.md) first. It covers every region type and setting. `packages/spec/layout-spec.v1.schema.json` is the schema and `examples/` has five complete specs.
 3. **Check it.** `visual-forge validate`. Each problem names the gate and the path. Fix and repeat until it passes.
 4. **Show it.** `visual-forge studio` opens a live preview with a pretend report, where clicks and brushes filter other charts. It reloads when you save `spec.json`. Ask the user to look before you build.
 5. **Look at it yourself.** `visual-forge picture look.png` saves one picture with four views. Open it, compare it with [reviewing-the-look.md](references/reviewing-the-look.md), and fix what is wrong before you go on.
@@ -38,7 +38,7 @@ Read the one that fits before you act.
 
 `visual-forge recent` lists the visuals worked on lately, with their folders. Always start a visual with `visual-forge new`, so the user finds it under Recent in the app and can go on there. Leave `spec.json` valid when you stop.
 
-Stop and ask when the user has not said which fields the visual takes. Everything else has a sensible default you can show and change.
+Choose the wells yourself from what the visual is: an axis and a value for a bar chart, one well of several measures for a correlation plot or a radar, a hierarchy when the user wants to drill. Put the user's own field names in each well's `sample`, never in its name. Stop and ask only when you cannot tell what data the visual is about. Everything else has a sensible default you can show and change.
 
 ## Changing a visual
 
@@ -59,9 +59,9 @@ Try these in order.
 
 ## Limits to tell the user about
 
-- One to three category fields and one to eight measures. No matrix or hierarchy data.
+- One to three category wells and one to eight measure wells. A well can take several fields. One well per visual can be a hierarchy to drill through. No matrix data.
 - KPI regions aggregate the rows the visual receives, so they are wrong for ratios and distinct counts. Suggest a core card for those.
-- A date field must be the plain date column, not Power BI's automatic date hierarchy.
+- A date well that takes one field must get the plain date column, not Power BI's automatic date hierarchy. To drill Year, Quarter, Month, make the well a `hierarchy`.
 - The tenant or Desktop must allow visuals made with the Power BI SDK.
 
 ## Report honestly

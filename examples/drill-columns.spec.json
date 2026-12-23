@@ -1,0 +1,93 @@
+{
+  "specVersion": 1,
+  "name": "Drill-down columns",
+  "description": "The category well is a hierarchy. Power BI shows its drill buttons, and the columns follow the level on show.",
+  "canvas": { "width": 640, "height": 360 },
+  "fields": [
+    { "id": "category", "displayName": "Category", "kind": "category", "type": "text", "accepts": "hierarchy", "sample": [{ "displayName": "Product category" }, { "displayName": "Product" }] },
+    { "id": "values", "displayName": "Values", "kind": "measure", "type": "number", "format": "$#,0", "sample": [{ "displayName": "Sales" }] }
+  ],
+  "regions": [
+    {
+      "id": "title",
+      "type": "text",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 0.7,
+        "h": 0.14
+      },
+      "text": "{{field:values}} by {{field:category}}",
+      "style": {
+        "role": "title"
+      }
+    },
+    {
+      "id": "total",
+      "type": "kpi",
+      "box": {
+        "x": 0.7,
+        "y": 0,
+        "w": 0.3,
+        "h": 0.14
+      },
+      "value": {
+        "field": "values",
+        "aggregate": "sum"
+      },
+      "label": "Total"
+    },
+    {
+      "id": "main",
+      "type": "chart",
+      "box": {
+        "x": 0,
+        "y": 0.14,
+        "w": 1,
+        "h": 0.86
+      },
+      "chart": {
+        "mark": "column",
+        "encoding": {
+          "x": {
+            "field": "category"
+          },
+          "y": {
+            "field": "values"
+          },
+          "label": {
+            "field": "values"
+          }
+        },
+        "interactions": {
+          "select": "point"
+        }
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "showTitle",
+      "type": "toggle",
+      "label": "Title",
+      "default": true,
+      "appliesTo": "title"
+    },
+    {
+      "id": "accent",
+      "type": "color",
+      "label": "Accent",
+      "default": {
+        "theme": "accent1"
+      }
+    },
+    {
+      "id": "labelSize",
+      "type": "fontSize",
+      "label": "Label size",
+      "default": 11,
+      "min": 6,
+      "max": 40
+    }
+  ]
+}

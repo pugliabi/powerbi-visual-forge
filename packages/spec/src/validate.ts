@@ -1,6 +1,6 @@
 import { Ajv, type ErrorObject } from 'ajv';
 import schema from '../layout-spec.v1.schema.json' with { type: 'json' };
-import { isSettingRef, listOf } from './helpers.ts';
+import { isSettingRef, listOf, mostFields, sampleColumns, takesMany } from './helpers.ts';
 import type { Channel, Issue, LayoutSpec, Region } from './types.ts';
 
 const check = new Ajv({ allErrors: true, discriminator: true, strict: false }).compile(schema);
@@ -84,8 +84,20 @@ function bindings(spec: LayoutSpec): Issue[] {
   if (categories < 1 || categories > 3) add('/fields', `needs one to three category fields, has ${categories}`);
   if (measures < 1 || measures > 8) add('/fields', `needs one to eight measures, has ${measures}`);
   spec.fields.forEach((f, i) => {
-    if (f.kind === 'measure' && f.type !== 'number') add(`/fields/${i}`, `measure "${f.id}" must have type number`);
+    const at = `/fields/${i}`;
+    if (f.kind === 'measure' && f.type !== 'number') add(at, `measure "${f.id}" must have type number`);
+    if (f.accepts === 'hierarchy' && f.kind !== 'category') add(at, `"${f.id}" is a measure, and only a category well can be a hierarchy`);
+    const samples = f.sample ?? [];
+    if (takesMany(f) && samples.length < 2) add(`${at}/sample`, `"${f.id}" takes several fields, so it needs at least two sample fields to show`);
+    if (samples.length > mostFields(f)) add(`${at}/sample`, `"${f.id}" takes at most ${mostFields(f)} field${mostFields(f) === 1 ? '' : 's'}, and has ${samples.length} sample fields`);
+    if (f.kind === 'measure' && samples.some(s => s.type && s.type !== 'number')) add(`${at}/sample`, `the sample fields of measure "${f.id}" must be numbers`);
+    const clash = spec.fields.find(o => o !== f && takesMany(o) && f.id.startsWith(`${o.id}_`) && /^\d+$/.test(f.id.slice(o.id.length + 1)));
+    if (clash) add(at, `field id "${f.id}" is taken by the fields in "${clash.id}". Use another id`);
   });
+  if (spec.fields.filter(f => f.accepts === 'hierarchy').length > 1) add('/fields', 'only one well can be a hierarchy');
+  if (spec.dataMapping === 'table' && spec.fields.some(f => f.accepts === 'hierarchy')) add('/dataMapping', 'a hierarchy well needs the categorical mapping. Leave dataMapping out');
+  const names = sampleColumns(spec.fields).map(c => c.displayName.trim().toLowerCase());
+  for (const name of duplicates(names)) add('/fields', `two sample fields are called "${name}". The test report needs a different name for each`);
 
   const used = new Set<string>();
   spec.regions.forEach((region, i) => {
@@ -109,6 +121,8 @@ function bindings(spec: LayoutSpec): Issue[] {
       const measures = [encoding.x, encoding.y].filter(c => fields.get(c.field)?.kind === 'measure').length;
       if (measures !== 1) add(`${path}/chart/encoding`, 'a lollipop chart needs a category on one axis and a measure on the other');
     }
+    const several = [encoding.x, encoding.y, encoding.size].filter(c => { const f = fields.get(c?.field ?? ''); return f?.kind === 'measure' && takesMany(f); });
+    if (new Set(several.map(c => c!.field)).size > 1) add(`${path}/chart/encoding`, 'a chart can draw one well of several measures, as one series each. Give the other axis a well that takes one field');
     const brush = interactions?.brush;
     if (brush) {
       const at = `${path}/chart/interactions/brush`;
@@ -116,6 +130,8 @@ function bindings(spec: LayoutSpec): Issue[] {
       if (mark === 'arc') add(at, 'an arc chart cannot be brushed');
       else if (brush.asFilter !== false && field && (field.kind !== 'category' || field.type === 'text')) {
         add(at, `a brush can only filter by a date or number category, and "${field.id}" is a ${field.type} ${field.kind}`);
+      } else if (brush.asFilter !== false && field && takesMany(field)) {
+        add(at, `a brush can only filter by a well that takes one field, and "${field.id}" takes several`);
       }
     }
   });

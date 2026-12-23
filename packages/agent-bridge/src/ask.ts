@@ -258,7 +258,7 @@ Before you write any layout, also read \`${dir}/layout-spec.md\` (the rules), \`
 ${task.moves ? FROM_MOVES : ''}
 When in doubt between an answer and a change, look at the verb: "why", "which", "can it" want an answer. "Make", "add", "move" want a change.
 ${start ? `
-The visual has these fields. Copy this array into every proposal. You may only add \`"optional": true\` to a field.
+${WELLS}
 
 \`\`\`json
 ${JSON.stringify(task.fields, null, 2)}
@@ -306,5 +306,12 @@ export function readReply(text: string | undefined): { reply: Reply } | { proble
   const next = NEXT.find(n => n === v.next);
   return { reply: { text: v.text.trim(), ...(choices.length ? { choices: choices as string[] } : {}), ...(next ? { next } : {}), ...(questions.length ? { questions: (questions as Question[]).map(({ question, choices: c }) => ({ question, choices: c })) } : {}) } };
 }
+
+/** How an agent chooses the wells of a proposal. The list that follows is what the user has now. */
+export const WELLS = `Each entry of \`fields\` is a well: a place in Power BI where the report author drops fields. These are the wells the user has now.
+
+- Keep them when they fit what is asked. Keep their ids then.
+- Change them when the visual needs other wells: one measure well that takes several fields for a correlation plot or a radar, an X axis and a Y axis for a scatter, a hierarchy to drill through. Read "Fields: the wells" in layout-spec.md first.
+- Name every well for its job (Category, X axis, Values, Measures, Legend, Details), never after sample data. Put names such as "Week" or "Sales" in the well's \`sample\`.`;
 
 export const imageName = (name: string) => `image.${/\.(png|jpe?g|gif|webp)$/i.exec(name)?.[1]?.toLowerCase() ?? 'png'}`;

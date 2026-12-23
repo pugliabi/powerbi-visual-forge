@@ -1,5 +1,5 @@
 /** Edits the studio makes by hand. Each returns a new spec that still passes the checks. */
-import { listOf } from './helpers.ts';
+import { listOf, mostFields, sampleColumns, takesMany } from './helpers.ts';
 import { relaxUnusedFields } from './sketch.ts';
 import type { Field, LayoutSpec, Region, Setting } from './types.ts';
 
@@ -11,7 +11,7 @@ export function tidy(spec: LayoutSpec): LayoutSpec {
     if (r.type !== 'chart' || !r.chart?.interactions?.brush) return r;
     const { brush, ...rest } = r.chart.interactions;
     const on = fields.get(r.chart.encoding[brush.axis]?.field ?? '');
-    const usable = r.chart.mark !== 'arc' && on && (brush.asFilter === false || (on.kind === 'category' && on.type !== 'text'));
+    const usable = r.chart.mark !== 'arc' && on && (brush.asFilter === false || (on.kind === 'category' && on.type !== 'text' && !takesMany(on)));
     return usable ? r : { ...r, chart: { ...r.chart, interactions: rest } };
   });
   const settings = (spec.settings ?? []).flatMap((s): Setting[] => {
@@ -44,6 +44,14 @@ export function fieldListProblem(fields: Field[]): string | undefined {
   const measures = fields.length - categories;
   if (fields.some(f => !f.displayName.trim())) return 'Every field needs a name.';
   if (new Set(fields.map(f => f.displayName.trim().toLowerCase())).size !== fields.length) return 'Two fields have the same name.';
+  if (fields.some(f => f.sample?.some(s => !s.displayName.trim()))) return 'Every sample field needs a name.';
+  const samples = sampleColumns(fields).map(c => c.displayName.trim().toLowerCase());
+  if (new Set(samples).size !== samples.length) return 'Two sample fields have the same name.';
+  const few = fields.find(f => takesMany(f) && (f.sample?.length ?? 0) < 2);
+  if (few) return `${few.displayName} takes several fields, so give it at least two sample fields.`;
+  const full = fields.find(f => (f.sample?.length ?? 0) > mostFields(f));
+  if (full) return `${full.displayName} has more sample fields than it takes.`;
+  if (fields.filter(f => f.accepts === 'hierarchy').length > 1) return 'Only one well can be a hierarchy.';
   if (categories < 1 || categories > 3) return 'Use one to three fields to group by.';
   if (measures < 1 || measures > 8) return 'Use one to eight measures.';
   return undefined;

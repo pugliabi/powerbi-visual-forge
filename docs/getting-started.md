@@ -130,7 +130,7 @@ This example is a line chart you can drag across to filter the page.
 
 On the **Start** screen, look at **What data does it take?** A new visual starts with a date, a measure and an optional text field. Rename them, change their type, or press **Add a field**.
 
-These become the field wells in Power BI. You need one to three fields to group by and one to eight measures.
+Each one is a field well in Power BI, under the name you give it here. Name it for its job, such as Category or Values. Choose whether it takes **One field**, **Several fields** or a **Hierarchy to drill**, and type the **sample fields** that fill it in the preview. You need one to three wells to group by and one to eight for measures.
 
 You do not connect your data here. The preview uses made-up numbers. To use your own, see [sample data](./configuration.md#sample-data).
 

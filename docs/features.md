@@ -73,7 +73,7 @@ Visual Forge follows the light or dark mode of Windows. It stops by itself a few
 
 ### What data does it take?
 
-These fields become the field wells in Power BI. Press **Add a field**, give it a name, and choose a type:
+Each entry is a field well in Power BI, under the name you give it. Name it for its job, such as Category, X axis or Measures, not after your data. Press **Add a field**, give it a name, and choose a type:
 
 | Type | Use it for |
 |---|---|
@@ -82,9 +82,19 @@ These fields become the field wells in Power BI. Press **Add a field**, give it 
 | **Number to group by** | A number that acts as a group, such as age or week number |
 | **Measure** | A number to show, such as sales |
 
-A visual takes one to three fields to group by and one to eight measures. A new visual starts with Date, Value and Series.
+Then choose how many fields the well takes:
 
-You do not connect to your data here. The preview uses made-up sample numbers, or [a CSV file of your own](examples.md#use-your-own-sample-data-from-a-csv). Names matter for the made-up ones. A field called Region gets North, South, East and West. A measure called Target or Budget gets numbers close to the first measure.
+| Takes | Use it for |
+|---|---|
+| **One field** | The axis or the value of a bar chart |
+| **Several fields** | Measures side by side, as in a correlation plot or a radar. A chart draws one line or bar for each |
+| **Hierarchy to drill** | Levels such as Year, Quarter, Month. Power BI adds its drill buttons to the visual, and the Test view has the same ones. Only for a well you group by, and one per visual |
+
+Under each well are its **sample fields**: the fields that fill it in the preview and the test report. This is where names such as Week and Sales go. A report author never sees them.
+
+A visual takes one to three wells to group by and one to eight for measures. A new visual starts with Date, Value and Series.
+
+You do not connect to your data here. The preview uses made-up sample numbers, or [a CSV file of your own](examples.md#use-your-own-sample-data-from-a-csv). The names of the sample fields matter for the made-up ones. A sample field called Region gets North, South, East and West. A measure called Target or Budget gets numbers close to the first measure.
 
 ### Sketch it
 

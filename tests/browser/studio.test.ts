@@ -54,6 +54,26 @@ async function drag(from: [number, number], to: [number, number]) {
   await page.mouse.up();
 }
 
+it('lets a well take several fields, with sample fields of its own', async () => {
+  const takes = page.getByRole('combobox', { name: 'How many fields Value takes' });
+  const samples = page.getByRole('textbox', { name: /^Sample field \d of Value$/ });
+  const values = () => samples.evaluateAll(els => els.map(e => (e as HTMLInputElement).value));
+  // Only a well you group by can be a hierarchy.
+  await expect.poll(() => takes.locator('option').allInnerTexts()).toEqual(['One field', 'Several fields']);
+  expect(await page.getByRole('combobox', { name: 'How many fields Date takes' }).locator('option').allInnerTexts()).toContain('Hierarchy to drill');
+  await takes.selectOption('many');
+  await expect.poll(values).toEqual(['Sales', 'Units', 'Returns']);
+  await page.screenshot({ path: 'test-results/start-wells.png' });
+  await samples.nth(1).fill('Sales');
+  await expect.poll(() => page.getByRole('alert').allInnerTexts()).toEqual(['Two sample fields have the same name.']);
+  // Back to a well of one, with no sample: the rest of this file starts from there.
+  await takes.selectOption('one');
+  await expect.poll(values).toEqual(['Sales']);
+  await samples.first().fill('');
+  await expect.poll(values).toEqual(['']);
+  await expect.poll(() => page.getByRole('alert').count()).toBe(0);
+});
+
 it('sketches a layout with no AI', async () => {
   const canvas = (await page.getByRole('group', { name: 'Sketch' }).boundingBox())!;
   const at = (x: number, y: number): [number, number] => [canvas.x + canvas.width * x, canvas.y + canvas.height * y];

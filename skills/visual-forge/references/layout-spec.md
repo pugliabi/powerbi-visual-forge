@@ -1,6 +1,6 @@
 # The layout spec
 
-One JSON file describes a visual: its fields, its regions and its format pane settings. The same file drives the preview and the packaged visual.
+One JSON file describes a visual: its field wells, its regions and its format pane settings. The same file drives the preview and the packaged visual.
 
 ```json
 {
@@ -15,20 +15,52 @@ One JSON file describes a visual: its fields, its regions and its format pane se
 
 `canvas` is only the design size. Everything scales to the size the report gives the visual.
 
-## Fields
+## Fields: the wells
+
+Each entry of `fields` is one **well**: a place in Power BI where the report author drops fields. Choose the wells the visual needs.
 
 ```json
-{ "id": "netSales", "displayName": "Net Sales", "kind": "measure", "type": "number", "format": "$#,0" }
+"fields": [
+  { "id": "category", "displayName": "Category", "kind": "category", "type": "text", "accepts": "hierarchy",
+    "sample": [{ "displayName": "Product category" }, { "displayName": "Product" }] },
+  { "id": "legend", "displayName": "Legend", "kind": "category", "type": "text", "optional": true,
+    "sample": [{ "displayName": "Region" }] },
+  { "id": "measures", "displayName": "Measures", "kind": "measure", "type": "number", "accepts": "many",
+    "sample": [{ "displayName": "Sales", "format": "$#,0" }, { "displayName": "Units" }, { "displayName": "Margin %", "format": "0.0%" }] }
+]
 ```
 
 - `id`: letters, digits and underscores, starting with a letter. Regions refer to it.
+- `displayName`: the well's name in Power BI. Name it for its job: `Category`, `X axis`, `Y axis`, `Values`, `Measures`, `Legend`, `Details`, `Size`, `Target`, `Date`. **Never name a well after sample data.** A well called "Week" or "Sales" tells the author nothing when their data is about patients.
 - `kind`: `category` (something to group by) or `measure` (a number to aggregate).
 - `type`: `date`, `text` or `number`. A measure is always `number`.
 - `optional`: the visual still draws without it.
 - `format`: a Power BI format string. Optional.
+- `accepts`: how many fields the well takes.
+  - `one` (the default): a single field. The x axis and the value of a bar chart.
+  - `many`: several fields side by side. Several measures for a correlation plot, a radar or a table of numbers.
+  - `hierarchy`: levels to drill through, such as Year, Quarter, Month. Category wells only, and one per visual. Power BI then shows its drill buttons on the visual.
+- `max`: the most fields a `many` or `hierarchy` well takes. Default 8 measures, 5 categories.
+- `sample`: the fields the preview and the test report put in the well. This is where names like "Week" and "Sales" belong. Give `one` well one sample, and a `many` or `hierarchy` well two or more. For a hierarchy, list the levels top first. Every sample name must differ from the others in the visual. A sample can carry its own `type` and `format`. Sample measures are always numbers.
 
-One to three categories, one to eight measures. Every field that is not optional must be used by a region.
-Power BI delivers one row per combination of the category fields.
+One to three category wells, one to eight measure wells. Every well that is not optional must be used by a region.
+Power BI delivers one row per combination of the category fields that are on show.
+
+### What a region gets from a well
+
+A region names a well by its id: `{ "field": "measures" }`.
+
+- **A well of one** is one value per row, under the well's id.
+- **A `many` measure well in a chart** is drawn as one series per measure, named after the fields the author dropped. Lines overlap, bars stand side by side, and the names are the legend, so do not also set `color`. A KPI or a label that names the well shows its first measure.
+- **A `many` or `hierarchy` category well** is one name per row: the levels on show joined, as in "Equipment / Bikes". After a drill there are more rows or other ones, and the chart needs no change.
+- **A custom region** reads `ctx.wells.measures`: the list of fields in the well right now, each with a `displayName` and an `id` that is the key of its values in a row. Loop over that list. Never assume how many fields there are.
+- **In `vegaLite`** the well's id holds the joined name or the first measure. Use a `chart` object or a custom region when every measure must show.
+
+A brush can only filter by a well of one.
+
+### Drill
+
+A `hierarchy` well gets drill up, drill mode, next level and expand from Power BI, and the pretend report has the same four buttons. The visual does nothing for it: it is drawn again with the rows of the new level. Clicks should select as usual (`interactions.select`, or `ctx.select` in a custom region). In drill mode Power BI takes that click as "drill into this item".
 
 ## Regions
 

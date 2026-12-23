@@ -32,9 +32,9 @@ names: dumbbell, barbell, dna chart, gap chart, connected dot plot, cleveland do
 {
   "specVersion": 1, "name": "This year and last year", "canvas": { "width": 600, "height": 360 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "actual", "displayName": "This year", "kind": "measure", "type": "number" },
-    { "id": "previous", "displayName": "Previous year", "kind": "measure", "type": "number" }
+    { "id": "product", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "actual", "displayName": "Value", "kind": "measure", "type": "number", "sample": [{ "displayName": "This year" }] },
+    { "id": "previous", "displayName": "Compare to", "kind": "measure", "type": "number", "sample": [{ "displayName": "Previous year" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:actual}} and {{field:previous}}", "style": { "role": "title" } },

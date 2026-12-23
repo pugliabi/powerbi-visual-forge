@@ -54,6 +54,34 @@ it('a click in the visual filters the bar chart', async () => {
   expect(await frame.locator('.status').innerText()).toBe('select: 1 row');
 });
 
+it('a hierarchy gets the drill buttons, and drill mode drills into the item that is clicked', async () => {
+  await show();
+  expect(await frame.getByRole('toolbar', { name: 'Drill' }).count()).toBe(0);
+  const drill = example('drill-columns');
+  await show({ spec: drill, rows: generateRows(drill.fields) });
+  const bars = () => frame.locator('[data-vf-region=main] .mark-rect path').count();
+  const title = () => frame.locator('[data-vf-region=title]').innerText();
+  expect(await bars()).toBe(3);
+  expect(await title()).toBe('Sales by Product category');
+  await frame.getByRole('button', { name: 'Go to the next level in the hierarchy' }).click();
+  await expect.poll(bars).toBe(6);
+  expect(await title()).toBe('Sales by Product');
+  await frame.getByRole('button', { name: 'Drill up' }).click();
+  await expect.poll(bars).toBe(3);
+  await frame.getByRole('button', { name: 'Expand all down one level in the hierarchy' }).click();
+  await expect.poll(bars).toBe(6);
+  expect(await title()).toBe('Sales by Product category / Product');
+  await frame.getByRole('button', { name: 'Drill up' }).click();
+  await frame.getByRole('button', { name: 'Click to turn on drill down' }).click();
+  const b = (await frame.locator('[data-vf-region=main] .mark-rect path').first().boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await expect.poll(bars).toBe(2);
+  expect(await frame.locator('.status').innerText()).toBe('drill down: Product');
+  // The bar chart beside it is filtered to the item that was drilled into.
+  expect(await lit()).toBe(1);
+  await page.screenshot({ path: 'test-results/report-drill.png' });
+});
+
 it('a brush filters the bar chart by range and stays visible', async () => {
   await show();
   const box = (await frame.locator('[data-vf-region=main] svg').boundingBox())!;

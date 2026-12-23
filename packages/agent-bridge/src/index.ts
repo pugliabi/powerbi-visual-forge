@@ -175,21 +175,20 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
     return issues.length ? { problem: `${path}:\n${formatIssues(issues)}` } : { spec: value as LayoutSpec };
   };
 
-  const proposals = async (fields: Field[]): Promise<string> => {
+  const proposals = async (): Promise<string> => {
     const paths = (await files.list('candidates')).filter(p => CANDIDATE.test(p)).slice(0, 3);
     const problems: string[] = [];
     result.candidates = [];
     for (const path of paths) {
       const { spec, problem } = await read(path);
-      const other = spec && fieldProblem(spec, fields);
-      if (problem || other) problems.push(problem ?? `${path}: ${other}`);
+      if (problem) problems.push(problem);
       // A missing reason is a pity, but no ground to lose a good layout.
       else result.candidates.push({ path, spec: spec! });
     }
     if (paths.length < 2) problems.push(`Write two or three proposals in candidates/. Found ${paths.length}.`);
     return problems.join('\n\n');
   };
-  if (task.kind === 'propose') return proposals(task.fields);
+  if (task.kind === 'propose') return proposals();
 
   if (task.kind === 'review' || task.kind === 'questions') {
     const answer = readReply(await files.readText(REPLY));
@@ -215,7 +214,7 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
     };
     if (changed && proposed) return startOver('Write either proposals in candidates/ or a changed spec.json, not both.');
     if (changed && start) return startOver('Leave spec.json as it was. On this screen, write proposals in candidates/ instead.');
-    if (proposed) return proposals(start ? task.fields : (JSON.parse(before.get('spec.json')!) as LayoutSpec).fields);
+    if (proposed) return proposals();
     const overwritten = Object.keys(regions).find(p => before.has(p) && before.get(p) !== regions[p]);
     if (overwritten) return startOver(`${overwritten} already existed. Write the new version to a new file in regions/ and point the region's "module" at it.`);
     if (!changed) { await putBack(files, before, p => p === 'spec.json'); return ''; }
@@ -236,12 +235,6 @@ async function collect(files: TaskFiles, dir: string, task: Task, before: Map<st
 
 function sameJson(a: string | undefined, b: string | undefined): boolean {
   try { return a === b || JSON.stringify(JSON.parse(a!)) === JSON.stringify(JSON.parse(b!)); } catch { return false; }
-}
-
-function fieldProblem(spec: LayoutSpec, fields: Field[]): string | undefined {
-  const key = (f: Field) => `${f.id}:${f.kind}:${f.type}`;
-  const [have, want] = [spec.fields.map(key).sort().join(), fields.map(key).sort().join()];
-  return have === want ? undefined : `the fields must be exactly the ones in task.md (${fields.map(f => f.id).join(', ')}).`;
 }
 
 async function snapshot(files: TaskFiles): Promise<Map<string, string>> {

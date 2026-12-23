@@ -31,8 +31,8 @@ names: waterfall, bridge chart, cascade, flying bricks, profit bridge, walk char
 {
   "specVersion": 1, "name": "What drove the change", "canvas": { "width": 600, "height": 360 },
   "fields": [
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "change", "displayName": "Change", "kind": "measure", "type": "number" }
+    { "id": "product", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "change", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Change" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "{{field:change}} by {{field:product}}", "style": { "role": "title" } },

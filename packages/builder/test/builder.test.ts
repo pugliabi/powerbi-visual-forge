@@ -24,6 +24,21 @@ describe('capabilities', () => {
     // Power BI ignores selections from a visual that declares a filter, so only a brushing visual does.
     expect((capabilities(example('bar-target')) as any).objects.general).toBeUndefined();
   });
+  it('names a role after its well, and lets a well take several fields', () => {
+    const c = capabilities(example('measures-lines')) as any;
+    expect(c.dataRoles.map((r: any) => r.displayName)).toEqual(['Date', 'Measures']);
+    expect(c.dataViewMappings[0].conditions).toEqual([{ date: { max: 1 }, measures: { max: 6 } }]);
+    expect(c.dataViewMappings[0].table).toBeDefined();
+    expect(c.drilldown).toBeUndefined();
+  });
+  it('gives a hierarchy the categorical mapping and the drill buttons', () => {
+    const c = capabilities(example('drill-columns')) as any;
+    expect(c.drilldown).toEqual({ roles: ['category'] });
+    expect(c.dataViewMappings[0].table).toBeUndefined();
+    expect(c.dataViewMappings[0].categorical.categories.for).toEqual({ in: 'category' });
+    expect(c.dataViewMappings[0].categorical.values.select).toEqual([{ for: { in: 'values' } }]);
+    expect(c.dataViewMappings[0].conditions).toEqual([{ values: { max: 1 } }]);
+  });
 });
 
 describe('generateProject', () => {

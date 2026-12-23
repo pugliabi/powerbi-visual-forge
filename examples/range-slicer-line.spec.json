@@ -4,9 +4,9 @@
   "description": "A line chart whose brush filters the rest of the report.",
   "canvas": { "width": 640, "height": 360 },
   "fields": [
-    { "id": "date", "displayName": "Date", "kind": "category", "type": "date" },
-    { "id": "value", "displayName": "Value", "kind": "measure", "type": "number" },
-    { "id": "series", "displayName": "Series", "kind": "category", "type": "text", "optional": true }
+    { "id": "date", "displayName": "Date", "kind": "category", "type": "date", "sample": [{ "displayName": "Order date" }] },
+    { "id": "value", "displayName": "Value", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] },
+    { "id": "series", "displayName": "Series", "kind": "category", "type": "text", "optional": true, "sample": [{ "displayName": "Segment" }] }
   ],
   "regions": [
     {

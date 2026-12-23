@@ -1,14 +1,14 @@
 /** PowerBIAdapter: turns the Power BI visual API into a KernelContext. Drawing lives in the kernel, never here. */
 import powerbi from "powerbi-visuals-api";
 import "./../style/visual.less";
-import { destroy, KernelContext, KernelField, KernelRow, render, resetSelection, Theme } from "./../vendor/kernel";
+import { destroy, KernelContext, render, resetSelection, Theme } from "./../vendor/kernel";
 import regions from "./../vendor/regions";
+import { drillRole, readData } from "./data";
 import { ReportFilters, targetOf } from "./filters";
 import { filtersReport, spec } from "./generated";
 import { settingValues, formattingModel } from "./settings";
 
 import DataView = powerbi.DataView;
-import DataViewTable = powerbi.DataViewTable;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import ISelectionManager = powerbi.extensibility.ISelectionManager;
 import IVisual = powerbi.extensibility.visual.IVisual;
@@ -57,15 +57,14 @@ export class Visual implements IVisual {
     }
 
     private context(dataView: DataView | undefined, options: VisualUpdateOptions, rendered: () => void): KernelContext {
-        const table = dataView?.table;
-        const bound = boundColumns(table);
-        const rows = readRows(table, bound);
+        const data = readData(dataView);
+        const { bound, rows } = data;
         const targets = new Map(bound.filter(b => b.field.kind === "category").map(b => [b.field.id, targetOf(b.column)]));
         const filters = new ReportFilters(this.host, targets, options.jsonFilters);
         const ids = new Map<number, ISelectionId>();
         const idOf = (row: number): ISelectionId => {
             let id = ids.get(row);
-            if (!id) { id = this.host.createSelectionIdBuilder().withTable(table, row).createSelectionId(); ids.set(row, id); }
+            if (!id) { id = data.identify(this.host.createSelectionIdBuilder(), row).createSelectionId(); ids.set(row, id); }
             return id;
         };
         // False on a dashboard tile, where clicks must do nothing.
@@ -95,7 +94,7 @@ export class Visual implements IVisual {
                 dataItems: (items ?? []).map(i => ({ displayName: i.name, value: i.value, color: i.color })),
             }),
             hideTooltip: () => this.host.tooltipService.hide({ isTouchEvent: false, immediately: true }),
-            showContextMenu: (row, x, y) => { this.selection.showContextMenu(row === null ? ({} as ISelectionId) : idOf(row), { x, y }); },
+            showContextMenu: (row, x, y) => { this.selection.showContextMenu(row === null ? ({} as ISelectionId) : idOf(row), { x, y }, drillRole); },
             signalRendered: rendered,
         };
     }
@@ -128,24 +127,3 @@ export class Visual implements IVisual {
 
 const FONT = "\"Segoe UI\", wf_segoe-ui_normal, helvetica, arial, sans-serif";
 
-interface Bound { field: KernelField; column: powerbi.DataViewMetadataColumn; at: number }
-
-/** Each spec field is a data role of the same name. A role with no column is left out. */
-function boundColumns(table: DataViewTable | undefined): Bound[] {
-    const columns = table?.columns ?? [];
-    return spec.fields.flatMap(field => {
-        const at = columns.findIndex(c => c.roles?.[field.id]);
-        return at < 0 ? [] : [{ at, column: columns[at], field: { ...field, displayName: columns[at].displayName, format: columns[at].format ?? field.format } }];
-    });
-}
-
-function readRows(table: DataViewTable | undefined, bound: Bound[]): KernelRow[] {
-    return (table?.rows ?? []).map((cells, i) => {
-        const row: KernelRow = { __row: i };
-        for (const { field, at } of bound) {
-            const v = cells[at] as unknown;
-            row[field.id] = field.type === "date" && v !== null && !(v instanceof Date) ? new Date(v as string) : v;
-        }
-        return row;
-    });
-}

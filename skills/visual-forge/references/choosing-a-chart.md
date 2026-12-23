@@ -40,7 +40,8 @@ Make the chart they asked for. Then check its "Use something else" list against 
 
 ## What the fields allow
 
-- A chart that needs two measures, such as a target or last year, cannot be made from one. Ask for the missing field.
+- A chart that needs two measures, such as a target or last year, cannot be made from one. Add a well for it and say so.
+- A well that takes several measures draws one line or one bar per measure in a `chart`. It suits measures on one scale. Sales and a percentage on one axis do not read.
 - The field decides how many marks there are. "Region" may have four values and "Customer" four thousand.
 - A `kpi` adds up the rows the visual receives. It is wrong for ratios, averages of averages and distinct counts. Leave it out and say a Power BI card shows that number correctly.
 - If a core Power BI visual does the whole job, say so, then say what this one adds: a range drag, a layout, or a chart that Power BI does not have.

@@ -26,9 +26,9 @@ names: bump chart, rank over time, ranking over time, league table
 {
   "specVersion": 1, "name": "Rank per month", "canvas": { "width": 680, "height": 360 },
   "fields": [
-    { "id": "month", "displayName": "Month", "kind": "category", "type": "date" },
-    { "id": "product", "displayName": "Product", "kind": "category", "type": "text" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "month", "displayName": "Date", "kind": "category", "type": "date", "sample": [{ "displayName": "Month" }] },
+    { "id": "product", "displayName": "Legend", "kind": "category", "type": "text", "sample": [{ "displayName": "Product" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.13 }, "text": "Rank by {{field:sales}}", "style": { "role": "title" } },

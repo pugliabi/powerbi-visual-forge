@@ -31,9 +31,9 @@ Power BI only sends the rows that the fields in the wells make. Without a field 
 {
   "specVersion": 1, "name": "Daily sales per region", "canvas": { "width": 600, "height": 340 },
   "fields": [
-    { "id": "region", "displayName": "Region", "kind": "category", "type": "text" },
-    { "id": "date", "displayName": "Date", "kind": "category", "type": "date" },
-    { "id": "sales", "displayName": "Sales", "kind": "measure", "type": "number" }
+    { "id": "region", "displayName": "Category", "kind": "category", "type": "text", "sample": [{ "displayName": "Region" }] },
+    { "id": "date", "displayName": "Details", "kind": "category", "type": "date", "sample": [{ "displayName": "Date" }] },
+    { "id": "sales", "displayName": "Values", "kind": "measure", "type": "number", "sample": [{ "displayName": "Sales" }] }
   ],
   "regions": [
     { "id": "title", "type": "text", "box": { "x": 0, "y": 0, "w": 1, "h": 0.12 }, "text": "{{field:sales}} per {{field:date}}, by {{field:region}}", "style": { "role": "title" } },

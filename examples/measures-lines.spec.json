@@ -1,0 +1,75 @@
+{
+  "specVersion": 1,
+  "name": "Measures over time",
+  "description": "One well takes several measures. Each one is drawn as its own line, named after the field the report author dropped.",
+  "canvas": { "width": 640, "height": 360 },
+  "fields": [
+    { "id": "date", "displayName": "Date", "kind": "category", "type": "date", "sample": [{ "displayName": "Month" }] },
+    { "id": "measures", "displayName": "Measures", "kind": "measure", "type": "number", "accepts": "many", "max": 6, "sample": [{ "displayName": "Sales" }, { "displayName": "Sales target" }, { "displayName": "Returns" }] }
+  ],
+  "regions": [
+    {
+      "id": "title",
+      "type": "text",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 0.14
+      },
+      "text": "{{field:measures}} over time",
+      "style": {
+        "role": "title"
+      }
+    },
+    {
+      "id": "main",
+      "type": "chart",
+      "box": {
+        "x": 0,
+        "y": 0.14,
+        "w": 1,
+        "h": 0.86
+      },
+      "chart": {
+        "mark": "line",
+        "encoding": {
+          "x": {
+            "field": "date"
+          },
+          "y": {
+            "field": "measures"
+          }
+        },
+        "interactions": {
+          "select": "point"
+        }
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "showTitle",
+      "type": "toggle",
+      "label": "Title",
+      "default": true,
+      "appliesTo": "title"
+    },
+    {
+      "id": "accent",
+      "type": "color",
+      "label": "Accent",
+      "default": {
+        "theme": "accent1"
+      }
+    },
+    {
+      "id": "labelSize",
+      "type": "fontSize",
+      "label": "Label size",
+      "default": 11,
+      "min": 6,
+      "max": 40
+    }
+  ]
+}

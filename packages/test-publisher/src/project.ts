@@ -1,5 +1,5 @@
 /** Generates the test project: a small model with the sample rows, and a report with the visual, a core chart and a core slicer. */
-import type { Field, LayoutSpec, Row, Value } from '@visual-forge/spec';
+import { sampleColumns, type Field, type LayoutSpec, type Row, type Value } from '@visual-forge/spec';
 import JSZip from 'jszip';
 
 export type FileMap = Record<string, string | Uint8Array>;
@@ -37,7 +37,8 @@ export function modelFiles(spec: LayoutSpec, rows: Row[]): FileMap {
     'definition/database.tmdl': 'database\n\tcompatibilityLevel: 1567\n',
     // Auto date/time off: a date must arrive as a date, not as a hierarchy.
     'definition/model.tmdl': `model Model\n\tculture: en-US\n\tdefaultPowerBIDataSourceVersion: powerBI_V3\n\tsourceQueryCulture: en-US\n\nannotation __PBI_TimeIntelligenceEnabled = 0\n\nref table ${TABLE}\n`,
-    [`definition/tables/${TABLE}.tmdl`]: tableTmdl(spec.fields, rows),
+    // One column per sample field. The wells keep their own names in the visual.
+    [`definition/tables/${TABLE}.tmdl`]: tableTmdl(sampleColumns(spec.fields), rows),
   };
 }
 
@@ -80,8 +81,11 @@ function tableTmdl(fields: Field[], rows: Row[]): string {
 
 async function reportFiles({ spec, slotPackage }: TestProjectInput): Promise<FileMap> {
   const slot = await unpack(slotPackage);
-  const categories = spec.fields.filter(f => f.kind === 'category');
-  const measure = spec.fields.find(f => f.kind === 'measure')!;
+  const columns = sampleColumns(spec.fields);
+  const categories = columns.filter(f => f.kind === 'category');
+  const measure = columns.find(f => f.kind === 'measure')!;
+  // Each well gets its sample fields. A hierarchy starts at its top level, as it does when a user fills the well.
+  const wells = Object.fromEntries(spec.fields.map(w => [w.id, columns.filter(c => c.well === w.id).map((c, at) => ({ ...c, inactive: w.accepts === 'hierarchy' && at > 0 }))]));
   const slicerField = categories.findLast(f => f.type === 'text') ?? categories[0]!;
 
   const room = { width: 800, height: 656 };
@@ -89,7 +93,7 @@ async function reportFiles({ spec, slotPackage }: TestProjectInput): Promise<Fil
   const size = { width: Math.round(spec.canvas.width * scale), height: Math.round(spec.canvas.height * scale) };
   const page = 'visualforgetest';
   const visuals = [
-    visual('slot', { x: 32, y: 32, ...size }, slot.guid, Object.fromEntries(spec.fields.map(f => [f.id, [f]]))),
+    visual('slot', { x: 32, y: 32, ...size }, slot.guid, wells),
     visual('companionchart', { x: 864, y: 32, width: 384, height: 320 }, 'columnChart', { Category: [categories[0]!], Y: [measure] }),
     visual('companionslicer', { x: 864, y: 368, width: 384, height: 320 }, 'slicer', { Values: [slicerField] }),
   ];
@@ -113,7 +117,7 @@ async function reportFiles({ spec, slotPackage }: TestProjectInput): Promise<Fil
   };
 }
 
-function visual(name: string, position: { x: number; y: number; width: number; height: number }, visualType: string, roles: Record<string, Field[]>) {
+function visual(name: string, position: { x: number; y: number; width: number; height: number }, visualType: string, roles: Record<string, (Field & { inactive?: boolean })[]>) {
   return {
     $schema: `${SCHEMA}/item/report/definition/visualContainer/2.4.0/schema.json`,
     name,
@@ -126,10 +130,10 @@ function visual(name: string, position: { x: number; y: number; width: number; h
   };
 }
 
-function projection(f: Field) {
+function projection(f: Field & { inactive?: boolean }) {
   const column = { Column: { Expression: { SourceRef: { Entity: TABLE } }, Property: f.displayName } };
   return f.kind === 'category'
-    ? { field: column, queryRef: `${TABLE}.${f.displayName}`, nativeQueryRef: f.displayName, active: true }
+    ? { field: column, queryRef: `${TABLE}.${f.displayName}`, nativeQueryRef: f.displayName, ...(f.inactive ? {} : { active: true }) }
     : { field: { Aggregation: { Expression: column, Function: 0 } }, queryRef: `Sum(${TABLE}.${f.displayName})`, nativeQueryRef: `Sum of ${f.displayName}` };
 }
 

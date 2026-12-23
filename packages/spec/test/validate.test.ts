@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFields, sketchToSpec, starterSpec, type LayoutSpec, type SketchKind } from '../src/index.ts';
+import { mappingOf, parseFields, sampleColumns, sketchToSpec, starterSpec, type LayoutSpec, type SketchKind } from '../src/index.ts';
 import { validateSpec } from '../src/validate.ts';
 import { example, EXAMPLES } from '../../../tests/examples.ts';
 
@@ -24,6 +24,12 @@ describe('validateSpec', () => {
     ['bindings', 'an unused required field', s => { s.fields.push({ id: 'cost', displayName: 'Cost', kind: 'measure', type: 'number' }); }, /"cost" is required/],
     ['bindings', 'a brush that filters by text', s => { s.regions[2].chart.encoding.x.field = 'series'; s.fields[0].optional = true; }, /brush can only filter/],
     ['bindings', 'no measures', s => { s.fields = s.fields.filter((f: any) => f.kind === 'category'); }, /one to eight measures/],
+    ['bindings', 'a well of several fields with one sample', s => { s.fields[1].accepts = 'many'; }, /at least two sample fields/],
+    ['bindings', 'a measure as a hierarchy', s => { s.fields[1].accepts = 'hierarchy'; s.fields[1].sample = [{ displayName: 'A' }, { displayName: 'B' }]; }, /only a category well can be a hierarchy/],
+    ['bindings', 'two samples with one name', s => { s.fields[2].sample = [{ displayName: 'sales' }]; }, /two sample fields are called "sales"/],
+    ['bindings', 'more samples than the well takes', s => { s.fields[1].sample = [{ displayName: 'A' }, { displayName: 'B' }]; }, /takes at most 1 field/],
+    ['bindings', 'a brush on a well of several fields', s => { Object.assign(s.fields[0], { accepts: 'many', sample: [{ displayName: 'A' }, { displayName: 'B' }] }); }, /takes several/],
+    ['bindings', 'a table mapping with a hierarchy', s => { s.dataMapping = 'table'; s.regions[2].chart.interactions = {}; Object.assign(s.fields[0], { type: 'text', accepts: 'hierarchy', sample: [{ displayName: 'A' }, { displayName: 'B' }] }); }, /needs the categorical mapping/],
     ['layout', 'a box outside the canvas', s => { s.regions[2].box.h = 0.9; }, /outside the canvas/],
     ['layout', 'a zero size region', s => { s.regions[0].box.w = 0; }, /zero size/],
     ['layout', 'a repeated region id', s => { s.regions[1].id = 'title'; }, /used twice/],
@@ -64,6 +70,29 @@ describe('sketchToSpec', () => {
     const box = { x: 0, y: 0, w: 1, h: 1 };
     const spec = sketchToSpec({ canvas: { width: 600, height: 400 }, shapes: [{ id: 'a', kind: 'bar', box }, { id: 'b', kind: 'rect', box }] }, parseFields('A:text,B:number'), 'T');
     expect(spec.regions.map(r => r.type)).toEqual(['shape', 'chart']);
+  });
+});
+
+describe('wells', () => {
+  it('gives each sample field its own key in a row', () => {
+    const [date, measures] = example('measures-lines').fields;
+    expect(sampleColumns([date!, measures!]).map(c => [c.id, c.well, c.displayName])).toEqual([
+      ['date', 'date', 'Month'], ['measures_1', 'measures', 'Sales'], ['measures_2', 'measures', 'Sales target'], ['measures_3', 'measures', 'Returns'],
+    ]);
+  });
+  it('falls back to the well itself when there is no sample', () => {
+    expect(sampleColumns(parseFields('Date:date,Value:number')).map(c => [c.id, c.displayName])).toEqual([['date', 'Date'], ['value', 'Value']]);
+  });
+  it('picks the categorical mapping for a hierarchy only', () => {
+    expect(mappingOf(example('drill-columns'))).toBe('categorical');
+    expect(mappingOf(example('measures-lines'))).toBe('table');
+    expect(mappingOf({ ...example('bar-target'), dataMapping: 'categorical' })).toBe('categorical');
+  });
+  it('reads wells from the command line form', () => {
+    const [category, measures] = parseFields('Category:text:hierarchy,Measures:number:many?');
+    expect(category).toMatchObject({ accepts: 'hierarchy', sample: [{ displayName: 'Product category' }, { displayName: 'Product' }] });
+    expect(measures).toMatchObject({ kind: 'measure', accepts: 'many', optional: true });
+    expect(() => parseFields('M:number:hierarchy')).toThrow(/hierarchy/);
   });
 });
 
