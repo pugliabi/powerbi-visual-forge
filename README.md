@@ -156,6 +156,10 @@ npm run docs:media      # records the pictures and the video again
 
 The browser tests need `npx playwright install chromium-headless-shell` once. More in the [technical reference](docs/tech_reference.md).
 
+## Licence
+
+[MIT](LICENSE)
+
 ---
 
 This is an independent community project. It is not affiliated with or endorsed by Microsoft. Power BI and Microsoft Fabric are trademarks of Microsoft.
